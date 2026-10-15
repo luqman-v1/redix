@@ -42,6 +42,12 @@ jobs:
         with:
           node-version: 20
 
+      # `beforeBuildCommand` runs `bun run build` -> `vite build`, which resolves
+      # `vite` from node_modules/.bin and exits 127 ("vite: command not found")
+      # when dependencies were never installed.
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
       # tauri-action invokes `bun tauri build`, and unlike `bun run tauri`
       # that form does not put node_modules/.bin on PATH, so it fails with
       # "tauri: command not found". Installing the CLI globally puts it on
