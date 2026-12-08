@@ -181,14 +181,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.8125rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.8125rem;
     padding: 0.25rem 0;
   }
@@ -202,20 +202,20 @@
   .filter-input {
     flex: 1;
     padding: 0.25rem 0.5rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-sm);
+    background: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
     font-size: 0.8125rem;
     outline: none;
   }
 
   .filter-input:focus {
-    border-color: var(--color-accent, #5b8def);
+    border-color: var(--md-primary);
   }
 
   .count {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
     white-space: nowrap;
   }
@@ -228,46 +228,27 @@
   .add-input {
     flex: 1;
     padding: 0.25rem 0.5rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-sm);
+    background: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
     font-size: 0.8125rem;
     outline: none;
   }
 
   .add-input:focus {
-    border-color: var(--color-accent, #5b8def);
+    border-color: var(--md-primary);
   }
 
   .btn {
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
-    cursor: pointer;
-    font-size: 0.75rem;
-    white-space: nowrap;
+    min-height: 2rem;
+    padding: 0.375rem 1rem;
+    font-size: var(--md-type-label-md);
   }
 
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
 
-  .btn-primary {
-    background: var(--color-accent, #5b8def);
-    border-color: var(--color-accent, #5b8def);
-    color: #fff;
-  }
 
-  .btn-danger {
-    color: var(--color-error, #e55);
-    border-color: var(--color-error, #e55);
-    font-weight: 700;
-    padding: 0.125rem 0.375rem;
-  }
+
 
   .member-list {
     list-style: none;
@@ -279,10 +260,10 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    background: color-mix(in srgb, var(--color-surface) 30%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+    background: color-mix(in srgb, var(--md-surface-container) 30%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
+    border-radius: var(--md-shape-md);
+    box-shadow: var(--md-elev-1);
   }
 
   .member-item {
@@ -291,8 +272,8 @@
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.25rem 0.5rem;
-    background: var(--color-surface-raised, #222);
-    border-radius: 3px;
+    background: var(--md-surface-container-high);
+    border-radius: var(--md-shape-xs);
   }
 
   .member-value {

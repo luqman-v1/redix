@@ -87,14 +87,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.75rem;
     padding: 0.25rem 0;
   }
@@ -106,7 +106,7 @@
   }
 
   .count {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
     white-space: nowrap;
   }
@@ -126,25 +126,25 @@
   .data-table th {
     text-align: left;
     padding: 0.375rem 0.5rem;
-    border-bottom: 1px solid var(--color-border, #333);
-    color: var(--color-muted, #888);
+    border-bottom: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface-variant);
     font-weight: 600;
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     position: sticky;
     top: 0;
-    background: var(--color-surface, #1e1e1e);
+    background: var(--md-surface-container);
   }
 
   .data-table td {
     padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--color-border, #333);
+    border-bottom: 1px solid var(--md-outline-variant);
     vertical-align: top;
   }
 
   .data-table code {
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     word-break: break-all;
   }

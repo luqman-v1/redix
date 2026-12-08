@@ -283,59 +283,41 @@
     </div>
     {#if active}
       <div class="sidebar-actions">
-        <button class="action-btn" onclick={() => addingKey = true} title="Create a new key">+ New Key</button>
-        <button class="action-btn" onclick={() => lookingUpKey = true} title="Lookup an exact key">🔍 Lookup</button>
-        
-        <button 
-          class="action-btn" 
-          style="flex: 0 0 auto; padding: 0.375rem 0.5rem;"
-          title="Open Console (Ctrl+K)"
-          onclick={openConsoleTab}
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button class="action-btn primary-action" onclick={() => addingKey = true} title="Create a new key">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          New Key
+        </button>
+        <button class="action-btn icon-only" onclick={() => lookingUpKey = true} title="Lookup an exact key" aria-label="Lookup an exact key">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </button>
+        <span class="action-sep" aria-hidden="true"></span>
+        <button class="action-btn icon-only" title="Open Console (Ctrl+K)" onclick={openConsoleTab} aria-label="Open Console">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="13 17 18 12 13 7"></polyline>
             <line x1="6" y1="17" x2="11" y2="12"></line>
             <line x1="6" y1="7" x2="11" y2="12"></line>
           </svg>
         </button>
-
-        <button 
-          class="action-btn" 
-          style="flex: 0 0 auto; padding: 0.375rem 0.5rem;"
-          title="Live Pub/Sub Viewer"
-          onclick={openPubSubTab}
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button class="action-btn icon-only" title="Live Pub/Sub Viewer" onclick={openPubSubTab} aria-label="Live Pub/Sub Viewer">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 11a9 9 0 0 1 9 9"></path>
             <path d="M4 4a16 16 0 0 1 16 16"></path>
             <circle cx="5" cy="19" r="1"></circle>
           </svg>
         </button>
-
-        <button 
-          class="action-btn" 
-          style="flex: 0 0 auto; padding: 0.375rem 0.5rem;"
-          title="Memory Analyzer"
-          onclick={openMemoryAnalyzerTab}
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button class="action-btn icon-only" title="Memory Analyzer" onclick={openMemoryAnalyzerTab} aria-label="Memory Analyzer">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="12" y1="16" x2="12" y2="12"></line>
             <line x1="12" y1="8" x2="12.01" y2="8"></line>
           </svg>
         </button>
-        <button 
-          class="action-btn" 
-          style="flex: 0 0 auto; padding: 0.375rem 0.5rem;"
-          title="Slow Log Viewer"
-          onclick={openSlowLogTab}
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button class="action-btn icon-only" title="Slow Log Viewer" onclick={openSlowLogTab} aria-label="Slow Log Viewer">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
         </button>
-        
       </div>
       <KeyTree
         connectionId={active.id}
@@ -380,13 +362,13 @@
               aria-selected={i === activeTabIndex}
             >
               {#if tab.key === '__REDIS_CONSOLE__'}
-                <span class="tab-title" title="Console">📺 Console</span>
+                <span class="tab-title" title="Console"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>Console</span>
               {:else if tab.key === '__PUBSUB__'}
-                <span class="tab-title" title="Pub/Sub">📡 Pub/Sub</span>
+                <span class="tab-title" title="Pub/Sub"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg>Pub/Sub</span>
               {:else if tab.key === '__MEMORY_ANALYZER__'}
-                <span class="tab-title" title="Memory Analyzer">🧠 Memory</span>
+                <span class="tab-title" title="Memory Analyzer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>Memory</span>
               {:else if tab.key === '__SLOW_LOG__'}
-                <span class="tab-title" title="Slow Log">🐌 Slow Log</span>
+                <span class="tab-title" title="Slow Log"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Slow Log</span>
               {:else}
                 <span class="tab-title" title={tab.key}>{tab.key.split(active.key_separator || ":").pop() || tab.key}</span>
               {/if}
@@ -404,19 +386,19 @@
       {/if}
 
       {#if selectedKey === '__REDIS_CONSOLE__'}
-        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--color-bg); padding: 0.5rem 0 0 0;">
+        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;">
           <Console connectionId={active.id} onclose={() => closeTab(activeTabIndex)} />
         </div>
       {:else if selectedKey === '__PUBSUB__'}
-        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--color-bg); padding: 0.5rem 0 0 0;">
+        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;">
           <PubSubViewer config={active} />
         </div>
       {:else if selectedKey === '__MEMORY_ANALYZER__'}
-        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--color-bg); padding: 0.5rem 0 0 0;">
+        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;">
           <MemoryAnalyzer connectionId={active.id} onselect={handleKeySelect} />
         </div>
       {:else if selectedKey === '__SLOW_LOG__'}
-        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--color-bg); padding: 0.5rem 0 0 0;">
+        <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;">
           <SlowLogViewer connectionId={active.id} />
         </div>
       {:else if selectedKeyType}
@@ -439,12 +421,12 @@
               <button class="icon-btn" onclick={handleRefreshKey} title="Refresh Data">
                 <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path><path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path></svg>
               </button>
-              <button class="icon-btn" onclick={() => renamingKey = true} title="Rename Key">&#9998;</button>
+              <button class="icon-btn" onclick={() => renamingKey = true} title="Rename Key"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
               {#if deletingKey}
                 <button class="confirm-btn" onclick={handleDeleteKey}>Sure?</button>
-                <button class="icon-btn" onclick={() => deletingKey = false}>&#10005;</button>
+                <button class="icon-btn" aria-label="Cancel delete" onclick={() => deletingKey = false}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
               {:else}
-                <button class="icon-btn danger" onclick={() => deletingKey = true} title="Delete Key">&#128465;</button>
+                <button class="icon-btn danger" onclick={() => deletingKey = true} title="Delete Key"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
               {/if}
             </div>
           </div>
@@ -495,7 +477,7 @@
       <span style="font-weight: 600; font-size: 0.75rem;">Command Log</span>
       <div style="display:flex; gap: 0.5rem; align-items:center;">
         <button class="clear-btn" onclick={() => commandLogs = []}>Clear</button>
-        <button class="clear-btn" style="padding: 0 0.25rem; font-size: 0.8rem;" onclick={() => showCommandLog = false} title="Close Log">&#10005;</button>
+        <button class="clear-btn" style="padding: 0 0.25rem; font-size: 0.8rem;" onclick={() => showCommandLog = false} title="Close Log"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
       </div>
     </div>
     <div class="bottom-content">
@@ -574,13 +556,13 @@
   }
 
   .conn-selector {
-    background: var(--color-surface-input);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: 0.5rem 0.625rem;
-    color: var(--color-fg);
-    font-size: 0.8125rem;
-    font-weight: 600;
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-md);
+    padding: 0.4375rem 0.875rem;
+    color: var(--md-on-surface);
+    font-size: var(--md-type-label-lg);
+    font-weight: 500;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -588,12 +570,14 @@
     gap: 0.5rem;
     flex: 1;
     min-width: 0;
-    transition: all 0.2s;
+    min-height: 2rem;
+    transition: background-color var(--md-motion-standard), border-color var(--md-motion-standard), box-shadow var(--md-motion-standard);
   }
 
   .conn-selector:hover {
-    border-color: var(--color-border-hover);
-    background: var(--color-surface-btn-hover);
+    border-color: var(--md-outline);
+    background: var(--md-surface-container-highest);
+    box-shadow: var(--md-elev-1);
   }
 
   .conn-name {
@@ -604,70 +588,107 @@
 
   .db-selector {
     width: auto !important;
-    padding-top: 0.4rem !important;
-    padding-bottom: 0.4rem !important;
-    font-size: 0.75rem !important;
+    min-height: 2rem;
+    border-radius: var(--md-shape-md) !important;
+    background-color: var(--md-surface-container-high);
+    font-size: var(--md-type-body-sm) !important;
     font-weight: 600;
+    padding-top: 0.3125rem !important;
+    padding-bottom: 0.3125rem !important;
   }
 
   .sidebar-actions {
     display: flex;
-    gap: 0.5rem;
-    padding: 0 0.25rem;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.125rem;
+  }
+
+  .action-sep {
+    width: 1px;
+    height: 1.25rem;
+    background: var(--md-outline-variant);
+    flex-shrink: 0;
+    margin: 0 0.125rem;
   }
 
   .action-btn {
-    flex: 1;
+    min-height: 2rem;
     background: transparent;
-    border: 1px dashed var(--color-border, #333);
-    border-radius: 6px;
-    padding: 0.375rem;
-    color: var(--color-muted);
-    font-size: 0.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--md-shape-full);
+    padding: 0.3125rem 0.625rem;
+    color: var(--md-on-surface-variant);
+    font-size: var(--md-type-body-sm);
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s;
-    display: flex;
+    white-space: nowrap;
+    transition: background-color var(--md-motion-standard), color var(--md-motion-standard), box-shadow var(--md-motion-standard);
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem;
+    gap: 0.375rem;
+    flex-shrink: 0;
+  }
+
+  .action-btn.primary-action {
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+    border-color: transparent;
+    padding: 0.3125rem 0.875rem;
+  }
+
+  .action-btn.primary-action:hover {
+    background: color-mix(in srgb, var(--md-primary) 92%, var(--md-surface-container-lowest));
+    box-shadow: var(--md-elev-1);
+    color: var(--md-on-primary);
+  }
+
+  .action-btn.icon-only {
+    width: 2rem;
+    height: 2rem;
+    min-height: 2rem;
+    padding: 0;
   }
 
   .action-btn:hover {
-    color: var(--color-fg);
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--md-primary);
+    background: color-mix(in srgb, var(--md-primary) 8%, transparent);
   }
 
   .update-banner {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.125rem;
     width: 100%;
     margin-top: 0.5rem;
-    padding: 0.5rem;
-    border: 1px solid var(--color-accent);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-fg);
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--md-primary);
+    border-radius: var(--md-shape-md);
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
     font-family: inherit;
+    text-align: left;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background-color var(--md-motion-standard), box-shadow var(--md-motion-standard);
   }
 
   .update-banner:hover {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    background: color-mix(in srgb, var(--md-primary-container) 90%, var(--md-on-primary-container));
+    box-shadow: var(--md-elev-1);
   }
 
   .update-title {
-    font-size: 0.7rem;
+    font-size: var(--md-type-label-md);
     font-weight: 600;
   }
 
   .update-version {
-    font-size: 0.65rem;
-    color: var(--color-muted);
-    font-family: "JetBrains Mono", monospace;
+    font-size: var(--md-type-body-sm);
+    color: var(--md-on-primary-container);
+    opacity: 0.8;
+    font-family: var(--font-mono);
   }
 
   .main-empty {
@@ -675,7 +696,8 @@
     align-items: center;
     justify-content: center;
     height: 100%;
-    color: var(--color-muted);
+    background: var(--md-surface-container-lowest);
+    color: var(--md-on-surface-variant);
   }
 
   .empty-content {
@@ -683,17 +705,21 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    animation: fadeIn 0.5s ease-out;
+    animation: fadeIn var(--md-motion-emphasized);
   }
-  
+
   .empty-logo {
-    width: 72px;
-    height: 72px;
-    color: var(--color-accent);
-    margin-bottom: 1rem;
-    filter: drop-shadow(0 0 24px color-mix(in srgb, var(--color-accent) 50%, transparent));
+    width: 88px;
+    height: 88px;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--md-primary-container);
+    border-radius: var(--md-shape-xl);
+    padding: 14px;
   }
-  
+
   .empty-logo img {
     width: 100%;
     height: 100%;
@@ -702,56 +728,50 @@
 
   .empty-title {
     margin: 0 0 0.5rem 0;
-    font-weight: 700;
-    font-size: 2.5rem;
-    letter-spacing: -0.02em;
-    background: linear-gradient(135deg, #fff 0%, #a0a0a0 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    font-weight: 500;
+    font-size: 2.25rem;
+    letter-spacing: -0.01em;
+    color: var(--md-on-surface);
   }
 
-  :global(.light) .empty-title {
-    background: linear-gradient(135deg, #111 0%, #555 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  
   .empty-desc {
     margin: 0 0 2rem 0;
-    color: var(--color-muted);
-    font-size: 0.875rem;
+    color: var(--md-on-surface-variant);
+    font-size: var(--md-type-body-md);
   }
 
   .bottom-panel {
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-border);
+    background: var(--md-surface-container-low);
+    border-top: 1px solid var(--md-outline-variant);
   }
 
   .bottom-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.25rem 0.75rem;
-    background: var(--color-bg);
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-fg);
+    padding: 0.375rem 0.75rem;
+    background: var(--md-surface-container);
+    border-bottom: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface);
   }
 
   .clear-btn {
     background: transparent;
     border: none;
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: var(--md-type-body-sm);
+    font-weight: 500;
+    border-radius: var(--md-shape-full);
+    padding: 0.25rem 0.625rem;
   }
-  
+
   .clear-btn:hover {
-    color: var(--color-error, #f87171);
+    color: var(--md-primary);
+    background: color-mix(in srgb, var(--md-primary) 8%, transparent);
   }
 
   .bottom-content {
@@ -761,145 +781,156 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--md-type-body-sm);
   }
 
   .log-entry {
     display: flex;
     gap: 0.75rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
+    padding: 0.375rem 0.5rem;
+    border-radius: var(--md-shape-sm);
     align-items: flex-start;
   }
-  
+
   .log-entry:hover {
-    background: var(--color-bg);
+    background: color-mix(in srgb, var(--md-on-surface) 6%, transparent);
   }
 
   .log-time {
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     min-width: 60px;
   }
 
   .log-cmd {
-    color: var(--color-accent);
+    color: var(--md-primary);
     flex: 1;
     word-break: break-all;
   }
 
   .log-dur {
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     text-align: right;
     min-width: 40px;
   }
 
-  .btn-lg {
-    padding: 0.75rem 2rem !important;
-    border-radius: 9999px !important;
-    font-size: 1rem !important;
-  }
-
   @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
   .tabs-bar {
     display: flex;
     overflow-x: auto;
-    background: var(--color-bg);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--md-surface-container-low);
+    border-bottom: 1px solid var(--md-outline-variant);
+    scrollbar-width: none;
   }
 
   .tabs-bar::-webkit-scrollbar {
-    height: 4px;
+    display: none;
   }
-  
+
   .tab {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.375rem 0.75rem;
-    border-right: 1px solid var(--color-border);
+    gap: 0.375rem;
+    padding: 0.375rem 0.625rem;
+    min-height: 2rem;
+    border-right: 1px solid var(--md-outline-variant);
     cursor: pointer;
-    font-size: 0.75rem;
-    color: var(--color-muted);
-    background: color-mix(in srgb, var(--color-bg) 80%, black);
+    font-size: var(--md-type-body-sm);
+    font-weight: 500;
+    color: var(--md-on-surface-variant);
+    background: transparent;
     min-width: 0;
-    max-width: 150px;
+    max-width: 160px;
+    border-radius: 0;
+    transition: background-color var(--md-motion-standard), color var(--md-motion-standard);
   }
-  
+
+  .tab:hover {
+    background: color-mix(in srgb, var(--md-on-surface) 6%, transparent);
+    color: var(--md-on-surface);
+  }
+
   .tab.active {
-    background: var(--color-surface);
-    color: var(--color-fg);
-    border-bottom: 1px solid var(--color-accent);
+    background: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-low));
+    color: var(--md-on-surface);
+    box-shadow: inset 0 -2px 0 var(--md-primary);
   }
-  
+
   .tab-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
   }
-  
+
   .tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--md-shape-full);
     background: none;
     border: none;
     color: inherit;
-    font-size: 1rem;
+    font-size: 0.875rem;
     line-height: 1;
-    padding: 0 0.25rem;
+    padding: 0;
     cursor: pointer;
-    opacity: 0.5;
+    opacity: 0.65;
+    flex-shrink: 0;
   }
-  
+
   .tab-close:hover {
     opacity: 1;
+    background: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
   }
 
   .context-menu {
     position: fixed;
     z-index: 1000;
-    background: var(--color-surface, #1e1e1e);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-md);
+    box-shadow: var(--md-elev-2);
     display: flex;
     flex-direction: column;
-    padding: 0.25rem;
-    min-width: 120px;
+    padding: 0.375rem;
+    min-width: 150px;
+    animation: md-dialog-in var(--md-motion-standard);
   }
 
   .ctx-item {
     background: none;
     border: none;
-    color: var(--color-fg);
-    padding: 0.375rem 0.75rem;
+    color: var(--md-on-surface);
+    padding: 0.5625rem 0.75rem;
     text-align: left;
-    font-size: 0.75rem;
+    font-size: var(--md-type-body-md);
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--md-shape-sm);
   }
 
   .ctx-item:hover {
-    background: var(--color-bg);
-    color: var(--color-accent);
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
   }
 
   .key-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.75rem 1.25rem;
-    border-bottom: 1px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-bg) 60%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    position: sticky;
-    top: 0;
-    z-index: 10;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.375rem 1rem;
+    border-bottom: 1px solid var(--md-outline-variant);
+    background: var(--md-surface-container-low);
   }
 
   .key-breadcrumb-wrap {
@@ -913,160 +944,139 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    font-size: 0.8125rem;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    color: var(--color-fg);
-    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
-    padding: 0.25rem 0.75rem;
-    border-radius: 6px;
-    border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
+    font-size: var(--md-type-body-sm);
+    font-family: var(--font-mono);
+    color: var(--md-on-surface);
+    background: var(--md-surface-container-highest);
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--md-shape-full);
   }
 
   .breadcrumb-part {
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .breadcrumb-sep {
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     margin: 0 0.125rem;
   }
 
   .key-meta {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.375rem;
+    flex-shrink: 0;
   }
 
   .key-type-badge {
-    font-size: 0.75rem;
-    padding: 0.125rem 0.75rem;
-    border-radius: 9999px;
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-    color: var(--color-accent);
+    font-size: var(--md-type-label-md);
+    padding: 0.1875rem 0.5625rem;
+    border-radius: var(--md-shape-sm);
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
     font-weight: 600;
     flex-shrink: 0;
-    box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 10%, transparent);
   }
 
   .key-ttl-badge {
-    font-size: 0.75rem;
-    padding: 0.125rem 0.75rem;
-    border-radius: 9999px;
-    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
-    color: var(--color-muted);
+    font-size: var(--md-type-label-md);
+    padding: 0.1875rem 0.5625rem;
+    border-radius: var(--md-shape-sm);
+    background: transparent;
+    border: 1px solid var(--md-outline);
+    color: var(--md-on-surface-variant);
+    font-weight: 500;
     white-space: nowrap;
-    transition: all 0.2s;
-  }
-
-  .key-ttl-badge.clickable:hover {
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    color: var(--color-accent);
-    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
-    cursor: pointer;
+    transition: background-color var(--md-motion-standard), color var(--md-motion-standard), border-color var(--md-motion-standard);
   }
 
   .key-ttl-badge.clickable {
     cursor: pointer;
-    transition: all 0.2s ease;
   }
 
   .key-ttl-badge.clickable:hover {
-    background: color-mix(in srgb, var(--color-warning) 15%, transparent);
+    background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+    color: var(--md-primary);
+    border-color: var(--md-primary);
   }
 
   .log-toggle-btn {
     position: fixed;
-    bottom: 0.75rem;
-    left: 0.75rem;
+    bottom: 1rem;
+    left: 1rem;
     z-index: 50;
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--md-shape-md);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-muted);
+    background: var(--md-secondary-container);
+    color: var(--md-on-secondary-container);
+    border: none;
     cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--md-elev-2);
+    transition: background-color var(--md-motion-standard), box-shadow var(--md-motion-standard), transform var(--md-motion-standard);
   }
 
   .log-toggle-btn:hover {
-    color: var(--color-fg);
-    border-color: var(--color-accent);
+    box-shadow: var(--md-elev-3);
+    transform: translateY(-1px);
   }
 
   .log-toggle-btn.active {
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
-    border-color: var(--color-accent);
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
   }
 
   .key-actions {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    margin-left: 0.5rem;
-    padding-left: 0.5rem;
-    border-left: 1px solid var(--color-border);
+    gap: 0.125rem;
+    margin-left: 0.375rem;
+    padding-left: 0.375rem;
+    border-left: 1px solid var(--md-outline-variant);
   }
 
   .icon-btn {
     background: transparent;
     border: none;
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     font-size: 1rem;
     cursor: pointer;
-    padding: 0.25rem;
-    border-radius: 4px;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border-radius: var(--md-shape-full);
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.15s;
+    transition: background-color var(--md-motion-standard), color var(--md-motion-standard);
   }
 
   .icon-btn:hover {
-    color: var(--color-fg);
-    background: var(--color-surface);
+    color: var(--md-on-surface);
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
   }
 
   .icon-btn.danger:hover {
-    color: #ef4444;
+    color: var(--md-error);
+    background: color-mix(in srgb, var(--md-error) 10%, transparent);
   }
 
   .confirm-btn {
-    background: #ef4444;
-    color: white;
+    background: var(--md-error);
+    color: var(--md-error-container);
     border: none;
-    border-radius: 4px;
-    padding: 0.125rem 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 500;
+    border-radius: var(--md-shape-full);
+    padding: 0.25rem 0.625rem;
+    font-size: var(--md-type-label-md);
+    font-weight: 600;
     cursor: pointer;
+    box-shadow: var(--md-elev-1);
   }
 
   .confirm-btn:hover {
-    background: #dc2626;
-  }
-
-  .btn {
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 6px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
-    cursor: pointer;
-    font-size: 0.75rem;
-    font-weight: 500;
-  }
-
-  .btn-primary {
-    background: var(--color-accent, #5b8def);
-    border-color: var(--color-accent, #5b8def);
-    color: #fff;
+    filter: brightness(1.08);
   }
 </style>

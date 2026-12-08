@@ -269,12 +269,12 @@
     <div class="console-actions">
       {#if entries.length > 0}
         <button class="clear-btn" onclick={() => entries = []} title="Clear Console">
-          &#x1F5D1; Clear
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Clear
         </button>
       {/if}
       {#if onclose}
         <button class="close-console-btn" onclick={onclose} title="Close Console">
-          &#10005;
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       {/if}
     </div>
@@ -349,138 +349,147 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-      "Liberation Mono", monospace;
-    font-size: 0.75rem;
-    background: var(--color-bg);
-    color: var(--color-fg);
+    min-height: 0;
+    font-family: var(--font-mono);
+    font-size: var(--md-type-body-sm);
+    background: var(--md-surface-container-lowest);
+    color: var(--md-on-surface);
   }
 
   .output {
     flex: 1;
     overflow-y: auto;
-    padding: 0.25rem 0.5rem;
+    padding: 0.75rem 1rem;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.625rem;
     position: relative;
   }
 
-
   .console-actions {
     position: absolute;
-    top: 0.5rem;
+    top: 0.75rem;
     right: 1rem;
     display: flex;
-    gap: 0.375rem;
+    gap: 0.5rem;
     z-index: 10;
   }
 
   .clear-btn, .close-console-btn {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-muted);
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-size: 0.6875rem;
-    cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-  }
-
-  .close-console-btn {
-    padding: 0.25rem 0.375rem;
+    min-height: 2rem;
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface-variant);
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--md-shape-full);
+    font-size: var(--md-type-label-md);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--md-motion-standard), color var(--md-motion-standard), box-shadow var(--md-motion-standard);
   }
 
   .clear-btn:hover, .close-console-btn:hover {
-    background: var(--color-border);
-    color: var(--color-fg);
+    background: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-high));
+    color: var(--md-primary);
+    box-shadow: var(--md-elev-1);
   }
 
   .entry {
-    background: var(--color-surface);
-    border-radius: 6px;
-    padding: 0.5rem;
-    font-size: 0.8125rem;
+    background: var(--md-surface-container);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-md);
+    padding: 0.75rem 1rem;
+    font-size: var(--md-type-body-md);
+    animation: md-entry-in var(--md-motion-standard);
+  }
+
+  @keyframes md-entry-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 
   .entry-command {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     margin-bottom: 0.25rem;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
   }
 
   .prompt {
-    color: var(--color-accent);
+    color: var(--md-primary);
     font-weight: 700;
   }
 
   .cmd-text {
     flex: 1;
-    color: var(--color-fg);
+    color: var(--md-on-surface);
   }
 
   .duration {
-    font-size: 0.6875rem;
-    opacity: 0.5;
+    font-size: var(--md-type-label-sm);
+    color: var(--md-on-surface-variant);
   }
 
   .entry-result {
-    color: var(--color-fg);
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    color: var(--md-on-surface);
+    font-family: var(--font-mono);
     white-space: pre-wrap;
     word-break: break-all;
     position: relative;
     padding-right: 2rem;
   }
-  
+
   .copy-entry-btn {
     position: absolute;
     top: 0;
     right: 0;
+    width: 1.75rem;
+    height: 1.75rem;
     background: transparent;
     border: none;
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     cursor: pointer;
-    padding: 0.25rem;
-    border-radius: 4px;
+    padding: 0;
+    border-radius: var(--md-shape-full);
     display: flex;
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: all 0.2s;
+    transition: opacity var(--md-motion-standard), background-color var(--md-motion-standard), color var(--md-motion-standard);
   }
 
-  .entry-result:hover .copy-entry-btn {
+  .entry-result:hover .copy-entry-btn,
+  .entry-result:focus-within .copy-entry-btn {
     opacity: 1;
-    background: var(--color-surface-hover, rgba(255,255,255,0.1));
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
   }
 
   .copy-entry-btn:hover {
-    color: var(--color-fg);
+    color: var(--md-primary);
   }
 
   .entry-result.error {
-    color: var(--color-error);
+    color: var(--md-error);
   }
 
-
-
   .loading {
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     font-style: italic;
   }
 
   .input-area {
     display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.25rem 0.5rem;
-    border-top: 1px solid var(--color-border);
+    gap: 0.625rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--md-outline-variant);
+    background: var(--md-surface-container-low);
+    position: relative;
   }
 
   .input-area textarea {
@@ -488,15 +497,17 @@
     background: transparent;
     border: none;
     outline: none;
-    color: var(--color-fg);
+    box-shadow: none !important;
+    color: var(--md-on-surface);
     font-family: inherit;
     font-size: inherit;
     resize: none;
     line-height: 1.4;
+    padding: 0.25rem 0;
   }
 
   .input-area textarea::placeholder {
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
   }
 
   .input-area textarea:disabled {
@@ -505,18 +516,21 @@
 
   .prompt-icon {
     line-height: 1.4;
-    margin-top: 0.0625rem;
+    margin-top: 0.3125rem;
+    color: var(--md-primary);
+    font-weight: 700;
   }
 
   .teleport-badge {
-    font-size: 0.6875rem;
-    color: var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-    padding: 0.125rem 0.375rem;
-    border-radius: 4px;
+    font-size: var(--md-type-label-sm);
+    font-weight: 600;
+    color: var(--md-warning);
+    background: color-mix(in srgb, var(--md-warning) 12%, transparent);
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--md-shape-sm);
     align-self: flex-start;
     margin-bottom: 0.25rem;
-    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-warning) 35%, transparent);
   }
 
   .suggestions {
@@ -524,26 +538,27 @@
     bottom: 100%;
     left: 1.25rem;
     margin-bottom: 0.25rem;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.5);
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-md);
+    box-shadow: var(--md-elev-2);
     display: flex;
     flex-direction: column;
-    padding: 0.25rem;
-    min-width: 150px;
+    padding: 0.375rem;
+    min-width: 180px;
     z-index: 50;
+    animation: md-dialog-in var(--md-motion-standard);
   }
 
   .suggestion-item {
-    padding: 0.25rem 0.5rem;
+    padding: 0.5rem 0.75rem;
     cursor: pointer;
-    border-radius: 4px;
-    color: var(--color-fg);
+    border-radius: var(--md-shape-sm);
+    color: var(--md-on-surface);
   }
 
   .suggestion-item:hover, .suggestion-item.active {
-    background: var(--color-accent);
-    color: white;
+    background: var(--md-primary);
+    color: var(--md-on-primary);
   }
 </style>

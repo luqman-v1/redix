@@ -170,8 +170,8 @@
                   <div class="val-content"><SyntaxValue {value} /></div>
                 </td>
                 <td class="col-actions">
-                  <button class="icon-btn" onclick={() => { editingField = field; editingValue = value; }} title="Edit">&#9998;</button>
-                  <button class="icon-btn danger" onclick={() => handleDeleteField(field)} title="Delete">&#128465;</button>
+                  <button class="icon-btn" onclick={() => { editingField = field; editingValue = value; }} title="Edit"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
+                  <button class="icon-btn danger" onclick={() => handleDeleteField(field)} title="Delete"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
                 </td>
               </tr>
             {/each}
@@ -211,14 +211,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.75rem;
     padding: 0.25rem 0;
   }
@@ -232,20 +232,20 @@
   .filter-input {
     flex: 1;
     padding: 0.25rem 0.5rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-sm);
+    background: var(--md-surface-container-highest);
+    color: var(--md-on-surface);
     font-size: 0.75rem;
     outline: none;
   }
 
   .filter-input:focus {
-    border-color: var(--color-accent, #5b8def);
+    border-color: var(--md-primary);
   }
 
   .count {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
     white-space: nowrap;
   }
@@ -254,10 +254,10 @@
     overflow: auto;
     flex: 1;
     min-height: 0;
-    background: color-mix(in srgb, var(--color-surface) 30%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+    background: color-mix(in srgb, var(--md-surface-container) 30%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
+    border-radius: var(--md-shape-md);
+    box-shadow: var(--md-elev-1);
   }
 
   .data-table {
@@ -269,20 +269,20 @@
   .data-table th {
     text-align: left;
     padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--color-border, #333);
-    color: var(--color-muted, #888);
+    border-bottom: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface-variant);
     font-weight: 600;
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     position: sticky;
     top: 0;
-    background: var(--color-surface, #1e1e1e);
+    background: var(--md-surface-container);
   }
 
   .data-table td {
     padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--color-border, #333);
+    border-bottom: 1px solid var(--md-outline-variant);
     vertical-align: top;
   }
 
@@ -291,11 +291,11 @@
   }
 
   .data-table tbody tr:hover {
-    background-color: var(--color-surface, #222);
+    background-color: var(--md-surface-container);
   }
 
   .data-table code {
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     word-break: break-all;
   }
@@ -316,39 +316,18 @@
   }
 
   .btn {
-    padding: 0.25rem 0.625rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
-    cursor: pointer;
-    font-size: 0.75rem;
-    white-space: nowrap;
+    min-height: 2rem;
+    padding: 0.375rem 1rem;
+    font-size: var(--md-type-label-md);
   }
 
-  .btn-primary {
-    background: var(--color-accent, #5b8def);
-    border-color: var(--color-accent, #5b8def);
-    color: #fff;
-  }
+
 
   .icon-btn {
-    background: transparent;
-    border: none;
-    color: var(--color-muted);
-    font-size: 0.75rem;
-    cursor: pointer;
-    padding: 0.25rem;
-    border-radius: 4px;
-    transition: all 0.15s;
+    width: 2rem;
+    height: 2rem;
   }
 
-  .icon-btn:hover {
-    color: var(--color-fg);
-    background: var(--color-surface, #222);
-  }
 
-  .icon-btn.danger:hover {
-    color: #ef4444;
-  }
+
 </style>

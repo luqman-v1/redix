@@ -94,7 +94,7 @@
       <h2 class="title">Connections</h2>
       <div class="header-actions">
         <button class="add-btn" onclick={openAdd}>+ Add</button>
-        <button class="close-btn" onclick={onclose}>&#10005;</button>
+        <button class="close-btn" aria-label="Close" onclick={onclose}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
       </div>
     </div>
 
@@ -132,10 +132,10 @@
                     Sure?
                   </button>
                   <button
-                    class="icon-btn"
+                    class="icon-btn" aria-label="Cancel" title="Cancel"
                     onclick={(e) => { e.stopPropagation(); deletingId = null; }}
                   >
-                    &#10005;
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                   </button>
                 {:else}
                   <button
@@ -143,14 +143,14 @@
                     onclick={(e) => { e.stopPropagation(); openEdit(conn); }}
                     title="Edit"
                   >
-                    &#9998;
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                   </button>
                   <button
                     class="icon-btn danger"
                     onclick={(e) => { e.stopPropagation(); deletingId = conn.id; }}
                     title="Delete"
                   >
-                    &#128465;
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                   </button>
                 {/if}
               </div>
@@ -171,34 +171,39 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: 40; /* under the ConnectionForm modal which is 50 */
-    background: rgba(0, 0, 0, 0.5);
+    z-index: 40;
+    background: var(--md-scrim);
     display: flex;
     align-items: center;
     justify-content: center;
-    backdrop-filter: blur(2px);
+    animation: md-fade-in var(--md-motion-standard);
+  }
+
+  @keyframes md-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .modal {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-xl);
     width: 36rem;
     max-width: 90vw;
     min-height: 24rem;
     max-height: 80vh;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--md-elev-3);
     overflow: hidden;
+    animation: md-dialog-in var(--md-motion-emphasized);
   }
 
   .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--color-border);
+    padding: 1.25rem 1.5rem 0.75rem;
   }
 
   .header-actions {
@@ -208,52 +213,68 @@
   }
 
   .close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--md-shape-full);
     background: none;
     border: none;
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     font-size: 1rem;
     cursor: pointer;
     line-height: 1;
   }
+
   .close-btn:hover {
-    color: var(--color-fg);
+    color: var(--md-on-surface);
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
   }
 
   .title {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-fg);
+    font-size: var(--md-type-title-lg);
+    font-weight: 500;
+    color: var(--md-on-surface);
     margin: 0;
   }
 
   .add-btn {
-    background: none;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    color: var(--color-accent);
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.25rem;
+    background: transparent;
+    border: 1px solid var(--md-outline);
+    border-radius: var(--md-shape-full);
+    color: var(--md-primary);
+    padding: 0.375rem 1rem;
+    font-size: var(--md-type-label-lg);
     cursor: pointer;
     font-weight: 500;
+    transition: background-color var(--md-motion-standard), box-shadow var(--md-motion-standard);
   }
 
   .add-btn:hover {
-    background: var(--color-bg);
+    background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+    box-shadow: var(--md-elev-1);
   }
 
   .empty {
-    color: var(--color-muted);
-    font-size: 0.75rem;
-    margin: 0.5rem 0;
+    color: var(--md-on-surface-variant);
+    font-size: var(--md-type-body-md);
+    text-align: center;
+    padding: 2rem 1.5rem;
+    margin: 0;
   }
 
   .list {
     list-style: none;
-    padding: 0.5rem;
+    padding: 0.25rem 0.75rem 0.75rem;
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.125rem;
     overflow-y: auto;
     flex: 1;
   }
@@ -262,42 +283,38 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.5rem 0.625rem;
-    border-radius: 8px;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--md-shape-md);
     cursor: pointer;
-    transition: background 0.15s;
-    margin-left: 0.5rem;
+    transition: background-color var(--md-motion-standard);
   }
 
   .folder-header {
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--color-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 0.75rem 0.5rem 0.25rem 0.5rem;
+    font-size: var(--md-type-label-md);
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+    letter-spacing: 0.04em;
+    padding: 0.875rem 0.75rem 0.375rem;
     display: flex;
     align-items: center;
   }
 
   .folder-header:first-child {
-    padding-top: 0.25rem;
+    padding-top: 0.375rem;
   }
 
   .item:hover {
-    background: var(--color-bg);
-  }
-
-  .item:focus {
-    background: var(--color-bg);
-    outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
+    background: color-mix(in srgb, var(--md-on-surface) 6%, transparent);
   }
 
   .item.active {
-    background: var(--color-bg);
-    outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+  }
+
+  .item.active .name,
+  .item.active .addr {
+    color: var(--md-on-primary-container);
   }
 
   .info {
@@ -308,65 +325,78 @@
   }
 
   .name {
-    font-size: 0.75rem;
+    font-size: var(--md-type-body-md);
     font-weight: 500;
-    color: var(--color-fg);
+    color: var(--md-on-surface);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .addr {
-    font-size: 0.75rem;
-    color: var(--color-muted);
+    font-size: var(--md-type-body-sm);
+    font-family: var(--font-mono);
+    color: var(--md-on-surface-variant);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .item-actions {
-    display: flex;
-    gap: 0.25rem;
-    opacity: 0;
-    transition: opacity 0.15s;
+  .item.active .addr {
+    opacity: 0.85;
   }
 
-  .item:hover .item-actions {
+  .item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    opacity: 0;
+    transition: opacity var(--md-motion-standard);
+  }
+
+  .item:hover .item-actions,
+  .item:focus-within .item-actions {
     opacity: 1;
   }
 
   .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
     background: none;
     border: none;
     cursor: pointer;
-    font-size: 0.75rem;
-    padding: 0.25rem;
-    border-radius: 4px;
-    color: var(--color-muted);
+    font-size: var(--md-type-body-sm);
+    padding: 0;
+    border-radius: var(--md-shape-full);
+    color: var(--md-on-surface-variant);
     line-height: 1;
   }
 
   .icon-btn:hover {
-    background: var(--color-surface);
-    color: var(--color-fg);
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    color: var(--md-on-surface);
   }
 
   .icon-btn.danger:hover {
-    color: var(--color-error);
+    color: var(--md-error);
+    background: color-mix(in srgb, var(--md-error) 10%, transparent);
   }
 
   .confirm-btn {
-    background: var(--color-error);
-    color: white;
+    background: var(--md-error);
+    color: var(--md-on-error-container);
     border: none;
-    border-radius: 4px;
-    padding: 0.125rem 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 500;
+    border-radius: var(--md-shape-full);
+    padding: 0.375rem 0.875rem;
+    font-size: var(--md-type-label-md);
+    font-weight: 600;
     cursor: pointer;
   }
 
   .confirm-btn:hover {
-    opacity: 0.9;
+    filter: brightness(1.08);
   }
 </style>

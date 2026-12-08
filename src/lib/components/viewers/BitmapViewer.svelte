@@ -58,14 +58,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.75rem;
     padding: 0.25rem 0;
   }
@@ -77,25 +77,25 @@
   }
 
   .size-label {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
   }
 
   .hex-block {
-    background: var(--color-surface-raised, #222);
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-sm);
     padding: 0.75rem;
     overflow: auto;
     font-size: 0.75rem;
     line-height: 1.6;
-    color: var(--color-fg);
+    color: var(--md-on-surface);
     margin: 0;
     word-break: break-all;
   }
 
   .note {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
     font-style: italic;
   }

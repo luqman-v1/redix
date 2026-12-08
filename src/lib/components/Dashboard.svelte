@@ -147,10 +147,11 @@
     padding: 2rem;
     display: flex;
     flex-direction: column;
-    gap: 2rem;
-    color: var(--color-fg);
+    gap: 1.5rem;
+    color: var(--md-on-surface);
     overflow-y: auto;
     height: 100%;
+    background: var(--md-surface-container-lowest);
   }
 
   .header {
@@ -161,45 +162,40 @@
   }
 
   .disconnect-btn {
-    background: color-mix(in srgb, var(--color-error) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
-    color: var(--color-error);
-    padding: 0.375rem 0.75rem;
-    border-radius: 6px;
-    font-size: 0.75rem;
-    font-weight: 600;
+    background: var(--md-error-container);
+    border: 1px solid transparent;
+    color: var(--md-on-error-container);
+    padding: 0.5625rem 1.25rem;
+    border-radius: var(--md-shape-full);
+    font-size: var(--md-type-label-lg);
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: box-shadow var(--md-motion-standard), background-color var(--md-motion-standard);
   }
 
   .disconnect-btn:hover {
-    background: color-mix(in srgb, var(--color-error) 20%, transparent);
-    border-color: color-mix(in srgb, var(--color-error) 50%, transparent);
-    box-shadow: 0 0 12px color-mix(in srgb, var(--color-error) 20%, transparent);
+    background: color-mix(in srgb, var(--md-error-container) 88%, var(--md-on-error-container));
+    box-shadow: var(--md-elev-1);
   }
 
   .title {
     margin: 0;
     font-size: 1.5rem;
-    font-weight: 700;
-    background: linear-gradient(90deg, var(--color-fg), var(--color-muted));
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    font-weight: 500;
+    color: var(--md-on-surface);
   }
 
   .loading {
-    font-size: 0.875rem;
-    color: var(--color-muted);
+    font-size: var(--md-type-body-md);
+    color: var(--md-on-surface-variant);
   }
 
   .error {
-    background: color-mix(in srgb, var(--color-error, #ef4444) 15%, transparent);
-    color: var(--color-error, #ef4444);
-    padding: 1rem;
-    border-radius: 8px;
-    border: 1px solid color-mix(in srgb, var(--color-error, #ef4444) 30%, transparent);
-    font-size: 0.875rem;
+    background: var(--md-error-container);
+    color: var(--md-on-error-container);
+    padding: 1rem 1.25rem;
+    border-radius: var(--md-shape-md);
+    font-size: var(--md-type-body-md);
   }
 
   .metrics-grid {
@@ -209,68 +205,67 @@
   }
 
   .metric-card {
-    background: color-mix(in srgb, var(--color-fg) 3%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-fg) 5%, transparent);
-    border-radius: 12px;
-    padding: 1.5rem;
+    background: var(--md-surface-container);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-lg);
+    padding: 1.25rem 1.5rem;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    backdrop-filter: blur(10px);
-    transition: transform 0.2s, background 0.2s;
+    gap: 0.375rem;
+    transition: box-shadow var(--md-motion-standard), background-color var(--md-motion-standard), transform var(--md-motion-standard);
   }
 
   .metric-card:hover {
     transform: translateY(-2px);
-    background: color-mix(in srgb, var(--color-fg) 5%, transparent);
+    background: var(--md-surface-container-high);
+    box-shadow: var(--md-elev-1);
   }
 
   .metric-label {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-muted);
-    font-weight: 600;
+    font-size: var(--md-type-label-md);
+    color: var(--md-on-surface-variant);
+    font-weight: 500;
   }
 
   .metric-value {
-    font-size: 2rem;
-    font-weight: 700;
+    font-size: 1.75rem;
+    font-weight: 500;
     line-height: 1.2;
+    color: var(--md-on-surface);
   }
-  
+
   .metric-value.highlight {
-    color: var(--color-accent);
+    color: var(--md-primary);
   }
 
   .metric-sub {
-    font-size: 0.75rem;
-    color: var(--color-muted);
-    opacity: 0.8;
+    font-size: var(--md-type-body-sm);
+    color: var(--md-on-surface-variant);
   }
 
   .info-section {
-    background: color-mix(in srgb, var(--color-fg) 2%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-fg) 5%, transparent);
-    border-radius: 12px;
-    padding: 1.5rem;
+    background: var(--md-surface-container);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-lg);
+    padding: 1.25rem 1.5rem;
   }
 
   .section-title {
-    margin: 0 0 1rem 0;
-    font-size: 1rem;
-    font-weight: 600;
+    margin: 0 0 0.75rem 0;
+    font-size: var(--md-type-title-md);
+    font-weight: 500;
+    color: var(--md-on-surface);
   }
 
   .info-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: var(--md-type-body-md);
   }
 
   .info-table td {
-    padding: 0.75rem 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-fg) 5%, transparent);
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--md-outline-variant);
   }
 
   .info-table tr:last-child td {
@@ -278,11 +273,12 @@
   }
 
   .info-table td:first-child {
-    color: var(--color-muted);
+    color: var(--md-on-surface-variant);
     width: 200px;
   }
 
   .info-table td:last-child {
-    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-mono);
+    color: var(--md-on-surface);
   }
 </style>

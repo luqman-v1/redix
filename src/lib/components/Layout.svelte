@@ -20,15 +20,15 @@
   style:flex-direction="column"
   style:height="100vh"
   style:width="100vw"
-  style:background-color="var(--color-bg)"
-  style:color="var(--color-fg)"
+  style:background-color="var(--md-surface-container-lowest)"
+  style:color="var(--md-on-surface)"
   style:overflow="hidden"
 >
   <div style:display="flex" style:flex-direction="row" style:flex="1" style:min-height="0">
     <Panel initialSize={320} minSize={240} maxSize={500} direction="horizontal">
       {@render sidebar()}
     </Panel>
-    <div style:flex="1" style:overflow="hidden" style:min-width="0" style:display="flex" style:flex-direction="column">
+    <div style:flex="1" style:overflow="hidden" style:min-width="0" style:min-height="0" style:display="flex" style:flex-direction="column">
       {@render main()}
     </div>
   </div>

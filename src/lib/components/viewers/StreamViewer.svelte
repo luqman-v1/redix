@@ -103,14 +103,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.75rem;
     padding: 0.25rem 0;
   }
@@ -122,7 +122,7 @@
   }
 
   .count {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
     white-space: nowrap;
   }
@@ -137,8 +137,8 @@
   }
 
   .entry {
-    background: var(--color-surface-raised, #222);
-    border-radius: 4px;
+    background: var(--md-surface-container-high);
+    border-radius: var(--md-shape-sm);
     overflow: hidden;
   }
 
@@ -150,26 +150,26 @@
     padding: 0.375rem 0.625rem;
     border: none;
     background: none;
-    color: var(--color-fg);
+    color: var(--md-on-surface);
     cursor: pointer;
     font-size: 0.75rem;
     text-align: left;
   }
 
   .entry-header:hover {
-    background: var(--color-surface, #2a2a2a);
+    background: var(--md-surface-container);
   }
 
   .expand-icon {
     font-size: 0.625rem;
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     flex-shrink: 0;
   }
 
   .entry-id {
     font-family: monospace;
     font-size: 0.75rem;
-    color: var(--color-accent, #5b8def);
+    color: var(--md-primary);
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -177,7 +177,7 @@
   }
 
   .field-count {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
     white-space: nowrap;
   }
@@ -185,22 +185,22 @@
   .field-table {
     width: 100%;
     border-collapse: collapse;
-    border-top: 1px solid var(--color-border, #333);
+    border-top: 1px solid var(--md-outline-variant);
     font-size: 0.75rem;
   }
 
   .field-table td {
     padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--color-border, #333);
+    border-bottom: 1px solid var(--md-outline-variant);
     vertical-align: top;
   }
 
   .field-table tbody tr:hover {
-    background: var(--color-surface, #2a2a2a);
+    background: var(--md-surface-container);
   }
 
   .field-table code {
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     word-break: break-all;
   }
@@ -208,6 +208,6 @@
   .col-field {
     width: 30%;
     min-width: 80px;
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
   }
 </style>

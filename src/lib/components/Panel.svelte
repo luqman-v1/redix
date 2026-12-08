@@ -63,29 +63,73 @@
     style:height={direction === "vertical" ? `${size}px` : "100%"}
     style:flex-shrink="0"
     style:overflow="auto"
-    style:background-color="var(--color-surface)"
-    style:color="var(--color-fg)"
+    style:background-color="var(--md-surface-container-low)"
+    style:color="var(--md-on-surface)"
   >
     {@render children()}
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
+    class="resize-handle"
+    class:horizontal={direction === "horizontal"}
+    class:vertical={direction === "vertical"}
+    class:dragging
     style:flex-shrink="0"
-    style:width={direction === "horizontal" ? "6px" : "100%"}
-    style:height={direction === "vertical" ? "6px" : "100%"}
+    style:width={direction === "horizontal" ? "10px" : "100%"}
+    style:height={direction === "vertical" ? "10px" : "100%"}
     style:cursor={direction === "horizontal" ? "col-resize" : "row-resize"}
-    style:background-color="var(--color-border)"
-    style:opacity="0.5"
     style:user-select={dragging ? "none" : "auto"}
-    style:transition="opacity 0.15s"
     role="separator"
     tabindex="0"
+    aria-orientation={direction === "horizontal" ? "vertical" : "horizontal"}
+    aria-label={direction === "horizontal" ? "Resize sidebar" : "Resize bottom panel"}
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
     onkeydown={onKeydown}
-    onpointerenter={(e) => { (e.currentTarget as HTMLElement).style.opacity = '1'; }}
-    onpointerleave={(e) => { if (!dragging) (e.currentTarget as HTMLElement).style.opacity = '0.5'; }}
   ></div>
 </div>
+
+<style>
+  .resize-handle {
+    position: relative;
+    background: transparent;
+  }
+
+  .resize-handle::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    background: var(--md-outline-variant);
+    border-radius: var(--md-shape-full);
+    transition: background-color var(--md-motion-standard), width var(--md-motion-standard), height var(--md-motion-standard);
+  }
+
+  .resize-handle.horizontal::before {
+    width: 2px;
+    height: 100%;
+  }
+
+  .resize-handle.vertical::before {
+    width: 100%;
+    height: 2px;
+  }
+
+  .resize-handle:hover::before,
+  .resize-handle:focus-visible::before,
+  .resize-handle.dragging::before {
+    background: var(--md-primary);
+  }
+
+  .resize-handle.horizontal:hover::before,
+  .resize-handle.horizontal.dragging::before {
+    width: 4px;
+  }
+
+  .resize-handle.vertical:hover::before,
+  .resize-handle.vertical.dragging::before {
+    height: 4px;
+  }
+</style>

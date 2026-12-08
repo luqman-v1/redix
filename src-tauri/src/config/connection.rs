@@ -45,6 +45,8 @@ pub struct SslConfig {
     pub client_key: Option<PathBuf>,
     #[serde(default)]
     pub skip_verify: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_name: Option<String>,
 }
 
 impl Default for SslConfig {
@@ -54,6 +56,7 @@ impl Default for SslConfig {
             client_cert: None,
             client_key: None,
             skip_verify: false,
+            server_name: None,
         }
     }
 }
@@ -180,6 +183,7 @@ mod tests {
             client_cert: Some(PathBuf::from("/etc/ssl/client.pem")),
             client_key: Some(PathBuf::from("/etc/ssl/client.key")),
             skip_verify: false,
+            server_name: Some("clustercfg.example.cache.amazonaws.com".to_string()),
         };
         let mut config = ConnectionConfig::new("secure", "redis.example.com", 6380);
         config.ssl = Some(ssl.clone());
@@ -244,6 +248,7 @@ mod tests {
                 client_cert: None,
                 client_key: None,
                 skip_verify: true,
+                server_name: None,
             }),
             readonly: true,
         };

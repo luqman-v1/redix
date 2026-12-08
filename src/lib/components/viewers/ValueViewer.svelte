@@ -54,14 +54,14 @@
   }
 
   .unsupported {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     padding: 1rem 0.75rem;
     text-align: center;
   }
 
   .unsupported code {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-weight: 600;
   }
 </style>

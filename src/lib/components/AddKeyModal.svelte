@@ -115,7 +115,7 @@
   <div class="modal">
     <div class="modal-header">
       <h3 class="modal-title">New Redis Key</h3>
-      <button class="close-btn" onclick={onCancel}>&#10005;</button>
+      <button class="close-btn" aria-label="Close" onclick={onCancel}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
     </div>
     
     <div class="modal-body">
@@ -198,53 +198,69 @@
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--md-scrim);
     display: flex;
     align-items: center;
     justify-content: center;
-    backdrop-filter: blur(2px);
+    animation: md-fade-in var(--md-motion-standard);
+  }
+
+  @keyframes md-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .modal {
-    background: var(--color-surface, #1e1e1e);
-    border: 1px solid var(--color-border, #333);
-    border-radius: 12px;
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-xl);
     width: 28rem;
     max-width: 90vw;
+    max-height: 90vh;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--md-elev-3);
+    animation: md-dialog-in var(--md-motion-emphasized);
   }
 
   .modal-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--color-border);
+    padding: 1.25rem 1.5rem 0.5rem;
   }
 
   .modal-title {
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-fg);
+    font-size: var(--md-type-title-lg);
+    font-weight: 500;
+    color: var(--md-on-surface);
     margin: 0;
   }
 
   .close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
     background: none;
     border: none;
-    color: var(--color-muted);
-    font-size: 1rem;
+    color: var(--md-on-surface-variant);
+    font-size: 1.125rem;
     cursor: pointer;
     line-height: 1;
+    padding: 0;
+    border-radius: var(--md-shape-full);
   }
+
   .close-btn:hover {
-    color: var(--color-fg);
+    color: var(--md-on-surface);
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
   }
 
   .modal-body {
-    padding: 1.25rem;
+    padding: 0.75rem 1.5rem 1rem;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -257,71 +273,26 @@
   }
 
   .form-group label {
-    font-size: 0.75rem;
+    font-size: var(--md-type-label-md);
     font-weight: 500;
-    color: var(--color-muted);
-  }
-
-  .input {
-    background: var(--color-input-bg, #1a1a1a);
-    border: 1px solid var(--color-border, #333);
-    border-radius: 6px;
-    padding: 0.5rem;
-    color: var(--color-fg);
-    font-size: 0.75rem;
-    outline: none;
-  }
-
-  .input:focus {
-    border-color: var(--color-accent, #6366f1);
+    color: var(--md-on-surface-variant);
   }
 
   .textarea {
     resize: vertical;
-    font-family: monospace;
+    font-family: var(--font-mono);
   }
 
   .divider {
     border: none;
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--md-outline-variant);
     margin: 0;
   }
 
   .modal-footer {
     display: flex;
     justify-content: flex-end;
-    gap: 0.75rem;
-    padding: 1rem 1.25rem;
-    border-top: 1px solid var(--color-border);
-    background: var(--color-bg);
-    border-bottom-left-radius: 12px;
-    border-bottom-right-radius: 12px;
-  }
-
-  .btn {
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 6px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
-    cursor: pointer;
-    font-size: 0.75rem;
-    font-weight: 500;
-  }
-  .btn:hover:not(:disabled) {
-    background: var(--color-surface, #2a2a2a);
-  }
-
-  .btn-primary {
-    background: var(--color-accent, #5b8def);
-    border-color: var(--color-accent, #5b8def);
-    color: #fff;
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-accent) 80%, black);
-  }
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem 1.25rem;
   }
 </style>

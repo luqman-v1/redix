@@ -30,5 +30,6 @@ export interface ConnectionConfig {
     client_cert?: string;
     client_key?: string;
     skip_verify?: boolean;
+    server_name?: string;
   };
 }

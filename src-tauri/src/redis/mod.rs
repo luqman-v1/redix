@@ -1,6 +1,7 @@
 pub mod client;
 pub mod cluster;
 pub mod sentinel;
+pub mod ssh_tunnel;
 pub mod standalone;
 pub mod teleport;
 pub mod tls;
@@ -67,7 +68,7 @@ pub fn ensure_pipeline_writable(
 /// characters (`@`, `:`, `/`) don't corrupt the connection URL.
 pub fn build_redis_url(config: &crate::config::ConnectionConfig, include_db: bool) -> String {
     use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
-    let use_ssl = config.use_ssl || config.ssl.is_some();
+    let use_ssl = tls::use_tls(config);
     let scheme = if use_ssl { "rediss://" } else { "redis://" };
     let mut url = String::from(scheme);
     let encode = |s: &str| utf8_percent_encode(s, NON_ALPHANUMERIC).to_string();
@@ -156,7 +157,10 @@ mod tests {
     fn url_uses_password_only_when_username_absent() {
         let mut config = ConnectionConfig::new("pw", "127.0.0.1", 6379);
         config.password = Some("secret".to_string());
-        assert_eq!(build_redis_url(&config, true), "redis://:secret@127.0.0.1:6379/0");
+        assert_eq!(
+            build_redis_url(&config, true),
+            "redis://:secret@127.0.0.1:6379/0"
+        );
     }
 
     #[test]
@@ -170,10 +174,18 @@ mod tests {
             client_cert: None,
             client_key: None,
             skip_verify: true,
+            server_name: None,
         });
         assert_eq!(
             build_redis_url(&config, false),
             "rediss://example.com:6380#insecure"
         );
+    }
+
+    #[test]
+    fn url_uses_rediss_for_ssl_block_without_toggle() {
+        let mut config = ConnectionConfig::new("tls", "example.com", 6380);
+        config.ssl = Some(crate::config::SslConfig::default());
+        assert_eq!(build_redis_url(&config, false), "rediss://example.com:6380");
     }
 }

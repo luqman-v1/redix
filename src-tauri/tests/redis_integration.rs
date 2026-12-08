@@ -157,10 +157,7 @@ async fn test_read_only_client_blocks_writes_but_allows_reads() {
         .await
         .is_ok());
     assert!(client
-        .execute_pipeline(vec![(
-            "TTL".to_string(),
-            vec!["ro:missing".to_string()]
-        )])
+        .execute_pipeline(vec![("TTL".to_string(), vec!["ro:missing".to_string()])])
         .await
         .is_ok());
 }

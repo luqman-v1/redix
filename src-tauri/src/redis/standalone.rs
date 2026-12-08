@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use redis::{aio::MultiplexedConnection, Client, FromRedisValue, IntoConnectionInfo, Value};
 
 use crate::config::connection::ConnectionConfig;
-use crate::redis::tls::build_tls_certificates;
+use crate::redis::tls::{build_tls_certificates, tls_server_name, use_tls};
 
 use super::client::RedisClient;
 use super::types::RedisValue;
@@ -11,11 +11,18 @@ use super::types::RedisValue;
 pub struct StandaloneClient {
     config: ConnectionConfig,
     conn: Option<MultiplexedConnection>,
+    tunnel: Option<crate::redis::ssh_tunnel::SshTunnel>,
+    effective_config: Option<ConnectionConfig>,
 }
 
 impl StandaloneClient {
     pub fn new(config: ConnectionConfig) -> Self {
-        Self { config, conn: None }
+        Self {
+            config,
+            conn: None,
+            tunnel: None,
+            effective_config: None,
+        }
     }
 }
 
@@ -58,10 +65,28 @@ pub fn redis_value_to_string(val: Value) -> Result<String, String> {
 #[async_trait]
 impl RedisClient for StandaloneClient {
     async fn connect(&mut self) -> Result<(), String> {
-        let url = build_url(&self.config);
+        let (tunnel, effective) = crate::redis::ssh_tunnel::open_tunnel_for(
+            &self.config,
+            &self.config.host.clone(),
+            self.config.port,
+        )
+        .await?;
+        self.tunnel = tunnel;
+        self.effective_config = Some(effective.clone());
+        let url = build_url(&effective);
 
-        let client = if self.config.use_ssl {
-            let certs = build_tls_certificates(&self.config)?;
+        if let Some(server_name) = tls_server_name(&effective) {
+            let (conn, driver) =
+                crate::redis::tls::connect_multiplexed_with_server_name(&effective, &server_name)
+                    .await
+                    .map_err(|e| format!("connection failed: {}", e))?;
+            tokio::spawn(driver);
+            self.conn = Some(conn);
+            return Ok(());
+        }
+
+        let client = if use_tls(&effective) {
+            let certs = build_tls_certificates(&effective)?;
             let info = url
                 .into_connection_info()
                 .map_err(|e| format!("invalid url: {}", e))?;
@@ -81,6 +106,10 @@ impl RedisClient for StandaloneClient {
 
     async fn disconnect(&mut self) -> Result<(), String> {
         self.conn = None;
+        self.effective_config = None;
+        if let Some(mut tunnel) = self.tunnel.take() {
+            tunnel.close().await;
+        }
         Ok(())
     }
 

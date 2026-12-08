@@ -134,6 +134,14 @@ pub async fn test_connection(config: ConnectionConfig) -> Result<bool, String> {
     if config.port == 0 {
         return Err("port must be greater than 0".into());
     }
+    if config.connection_type == crate::config::ConnectionType::Cluster {
+        let client = crate::redis::cluster::ClusterClient::new(config);
+        return client
+            .probe_only()
+            .await
+            .map(|_| true)
+            .map_err(|e| format!("Connection failed: {}", e));
+    }
     let mut client = create_client(config);
     match client.connect().await {
         Ok(_) => {

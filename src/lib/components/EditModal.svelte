@@ -113,7 +113,7 @@
   <div class="modal">
     <div class="header">
       <h3 class="title">{title}</h3>
-      <button class="close-btn" onclick={onCancel} disabled={saving}>&#10005;</button>
+      <button class="close-btn" aria-label="Close" onclick={onCancel} disabled={saving}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
     </div>
 
     {#if error}
@@ -165,86 +165,91 @@
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(2px);
+    background: var(--md-scrim);
     display: flex;
     align-items: center;
     justify-content: center;
+    animation: md-fade-in var(--md-motion-standard);
+  }
+
+  @keyframes md-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .modal {
-    background: var(--color-surface, #1e1e1e);
-    border: 1px solid var(--color-border, #333);
-    border-radius: 12px;
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-xl);
     width: 600px;
     max-width: 90vw;
     height: 70vh;
     max-height: 800px;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--md-elev-3);
+    overflow: hidden;
+    animation: md-dialog-in var(--md-motion-emphasized);
   }
 
   .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--color-border, #333);
+    padding: 1.25rem 1.5rem 0.5rem;
   }
 
   .title {
     margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--color-fg);
+    font-size: var(--md-type-title-lg);
+    font-weight: 500;
+    color: var(--md-on-surface);
   }
 
   .close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
     background: none;
     border: none;
-    color: var(--color-muted);
-    font-size: 1.25rem;
+    color: var(--md-on-surface-variant);
+    font-size: 1.125rem;
     cursor: pointer;
     line-height: 1;
-    padding: 0.25rem;
-    border-radius: 4px;
+    padding: 0;
+    border-radius: var(--md-shape-full);
   }
 
   .close-btn:hover {
-    color: var(--color-fg);
-    background: var(--color-bg);
+    color: var(--md-on-surface);
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
   }
 
   .error {
-    background: color-mix(in srgb, #ef4444 15%, transparent);
-    color: #f87171;
-    padding: 0.75rem 1.25rem;
-    font-size: 0.75rem;
-    border-bottom: 1px solid var(--color-border);
+    background: var(--md-error-container);
+    color: var(--md-on-error-container);
+    padding: 0.75rem 1rem;
+    font-size: var(--md-type-body-sm);
+    margin: 0 1.5rem 0.75rem;
+    border-radius: var(--md-shape-sm);
   }
 
   .toolbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0.5rem 1.25rem;
-    background: var(--color-bg, #111);
-    border-bottom: 1px solid var(--color-border);
+    gap: 0.75rem;
+    padding: 0.75rem 1.5rem;
+    background: var(--md-surface-container);
+    border-bottom: 1px solid var(--md-outline-variant);
   }
+
   .key-input {
     width: 100%;
-    padding: 0.5rem 0.625rem;
-    background: var(--color-bg, #111);
-    border: 1px solid var(--color-border);
-    color: var(--color-fg);
-    border-radius: 4px;
     font-family: inherit;
-    font-size: 0.8125rem;
-  }
-  .key-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
+    font-size: var(--md-type-body-md);
   }
 
   .body {
@@ -253,83 +258,38 @@
     flex-direction: column;
     gap: 0.5rem;
     min-height: 0;
-    padding: 1rem 1.25rem;
+    padding: 1rem 1.5rem;
   }
-
-
-  .format-select {
-    background: var(--color-input-bg, #1a1a1a);
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
-    padding: 0.25rem 0.5rem;
-    color: var(--color-fg);
-    font-size: 0.75rem;
-    outline: none;
-  }
-
-  .format-select:focus {
-    border-color: var(--color-accent, #5b8def);
-  }
-
 
   .edit-area {
     flex: 1;
     width: 100%;
-    background: var(--color-input-bg, #1a1a1a);
-    border: 1px solid var(--color-border, #333);
-    border-radius: 6px;
-    color: var(--color-fg);
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--md-type-body-sm);
     padding: 1rem;
     resize: none;
-    outline: none;
-    line-height: 1.5;
-  }
-
-  .edit-area:focus {
-    border-color: var(--color-accent, #5b8def);
+    line-height: 1.6;
+    background: var(--md-surface-container-highest);
+    border-radius: var(--md-shape-md);
   }
 
   .footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem 1.25rem;
-    border-top: 1px solid var(--color-border, #333);
-    background: var(--color-bg);
-    border-radius: 0 0 12px 12px;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.75rem 1.5rem 1.25rem;
   }
 
   .hint {
-    color: var(--color-muted);
-    font-size: 0.75rem;
+    color: var(--md-on-surface-variant);
+    font-size: var(--md-type-body-sm);
   }
 
   .actions {
     display: flex;
     gap: 0.5rem;
-  }
-
-  .btn {
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 6px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
-    cursor: pointer;
-    font-size: 0.75rem;
-    font-weight: 500;
-  }
-
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .btn-primary {
-    background: var(--color-accent, #5b8def);
-    border-color: var(--color-accent, #5b8def);
-    color: #fff;
+    margin-left: auto;
   }
 </style>

@@ -55,10 +55,11 @@
     style:padding-left="{depth * 16 + 8}px"
     onclick={() => onselect(node.path)}
   >
-    <span class="icon">🔑</span>
+    <span class="toggle-spacer" aria-hidden="true"></span>
+    <span class="leaf-dot" aria-hidden="true"></span>
     <span class="name">{node.name}</span>
     {#if currentTtl > 0}
-      <span class="ttl-badge">⏳ {formatTtl(currentTtl)}</span>
+      <span class="ttl-badge">{formatTtl(currentTtl)}</span>
     {/if}
   </button>
 {:else}
@@ -66,9 +67,11 @@
     class="tree-item folder"
     style:padding-left="{depth * 16 + 8}px"
     onclick={toggle}
+    aria-expanded={isOpen}
   >
-    <span class="toggle">{isOpen ? "▼" : "▶"}</span>
-    <span class="icon">📁</span>
+    <span class="toggle" class:open={isOpen} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+    </span>
     <span class="name">{node.name}</span>
     <span class="badge">{node.count}</span>
   </button>
@@ -85,62 +88,91 @@
     align-items: center;
     gap: 0.375rem;
     width: 100%;
+    min-height: 1.75rem;
     border: none;
     background: none;
-    color: var(--color-fg);
-    font-size: 0.75rem;
+    color: var(--md-on-surface);
+    font-size: var(--md-type-body-sm);
     font-family: inherit;
     padding-top: 0.25rem;
     padding-bottom: 0.25rem;
     padding-right: 0.5rem;
     cursor: pointer;
     text-align: left;
-    border-radius: 4px;
+    border-radius: var(--md-shape-sm);
     white-space: nowrap;
     user-select: none;
     -webkit-user-select: none;
+    transition: background-color var(--md-motion-standard);
   }
 
   .tree-item:hover {
-    background: var(--color-hover, rgba(128, 128, 128, 0.1));
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+  }
+
+  .tree-item.folder {
+    font-weight: 500;
+  }
+
+  .tree-item.leaf:hover .name {
+    color: var(--md-primary);
   }
 
   .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 1rem;
-    text-align: center;
-    font-size: 0.625rem;
-    color: var(--color-muted);
+    height: 1rem;
+    color: var(--md-on-surface-variant);
+    flex-shrink: 0;
+    transition: transform var(--md-motion-standard);
+  }
+
+  .toggle.open {
+    transform: rotate(90deg);
+  }
+
+  .toggle-spacer {
+    width: 1rem;
     flex-shrink: 0;
   }
 
-  .icon {
+  .leaf-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--md-shape-full);
+    background: var(--md-secondary-container);
     flex-shrink: 0;
-    font-size: 0.75rem;
+    margin: 0 2px;
   }
 
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
+    transition: color var(--md-motion-standard);
   }
 
   .badge {
     margin-left: auto;
-    font-size: 0.6875rem;
-    color: var(--color-muted);
-    background: var(--color-badge-bg, rgba(128, 128, 128, 0.15));
-    padding: 0.0625rem 0.375rem;
-    border-radius: 9999px;
+    font-size: var(--md-type-label-sm);
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+    background: var(--md-surface-container-high);
+    padding: 0.125rem 0.4375rem;
+    border-radius: var(--md-shape-full);
     flex-shrink: 0;
   }
 
   .ttl-badge {
     margin-left: auto;
-    font-size: 0.65rem;
-    color: var(--color-muted);
-    background: var(--color-surface-input);
-    padding: 0.1rem 0.35rem;
-    border-radius: 4px;
-    font-family: "JetBrains Mono", monospace;
-    opacity: 0.8;
+    font-size: var(--md-type-label-sm);
+    font-weight: 500;
+    color: var(--md-on-surface-variant);
+    background: var(--md-surface-container-high);
+    padding: 0.125rem 0.4375rem;
+    border-radius: var(--md-shape-full);
+    font-family: var(--font-mono);
+    flex-shrink: 0;
   }
 </style>

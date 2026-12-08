@@ -54,14 +54,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.75rem;
     padding: 0.25rem 0;
   }
@@ -75,7 +75,7 @@
   }
 
   .count-label {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -84,7 +84,7 @@
   .count-value {
     font-size: 2rem;
     font-weight: 700;
-    color: var(--color-fg);
+    color: var(--md-on-surface);
     font-family: monospace;
   }
 </style>

@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { ConnectionConfig, ConnectionType } from "$lib/types/connection";
   import { connections } from "$lib/stores/connections";
-  import { open } from "@tauri-apps/plugin-dialog";
-
+  import { invoke } from "@tauri-apps/api/core";
+  import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
   let {
     editing = null,
     onclose,
@@ -37,16 +37,21 @@
   let sslCaCert = $state(e?.ssl?.ca_cert ?? "");
   let sslClientCert = $state(e?.ssl?.client_cert ?? "");
   let sslClientKey = $state(e?.ssl?.client_key ?? "");
+  let sslSkipVerify = $state(e?.ssl?.skip_verify ?? false);
+  let sslServerName = $state(e?.ssl?.server_name ?? "");
   
   let timeout = $state(e?.timeout ?? 30);
   let readonly = $state(e?.readonly ?? false);
   let error = $state("");
   let showPassword = $state(false);
   let showSshPassword = $state(false);
+  let testing = $state(false);
+  let testResult = $state<"" | "success" | "error">("");
+  let testMessage = $state("");
 
   async function browseFile(type: 'ca' | 'clientCert' | 'clientKey' | 'sshKey') {
     try {
-      const selected = await open({
+      const selected = await openFileDialog({
         multiple: false,
         directory: false,
       });
@@ -57,7 +62,64 @@
         else if (type === 'sshKey') sshPrivateKey = selected;
       }
     } catch (err) {
+
       console.error("Failed to open dialog", err);
+    }
+  }
+  function buildConfig(): Omit<ConnectionConfig, "id"> {
+    return {
+      name: name.trim(),
+      folder: folder.trim() || undefined,
+      host: host.trim(),
+      port,
+      username: username.trim() || undefined,
+      password: password || undefined,
+      type: connectionType,
+      sentinel_master_name: connectionType === "sentinel" ? sentinelMasterName.trim() : undefined,
+      db,
+      key_separator: keySeparator || ":",
+      use_ssl: useSsl,
+      ssl: useSsl ? {
+        ca_cert: sslCaCert.trim() || undefined,
+        client_cert: sslClientCert.trim() || undefined,
+        client_key: sslClientKey.trim() || undefined,
+        skip_verify: sslSkipVerify,
+        server_name: sslServerName.trim() || undefined,
+      } : undefined,
+      ssh: useSsh && sshHost ? {
+        host: sshHost.trim(),
+        port: sshPort,
+        username: sshUser.trim() || "root",
+        auth: sshPrivateKey.trim()
+          ? { keyfile: { path: sshPrivateKey.trim(), passphrase: sshPassphrase || undefined } }
+          : { password: sshPassword || "" },
+      } : undefined,
+      readonly,
+      timeout,
+    };
+  }
+
+  async function handleTest() {
+    testResult = "";
+    testMessage = "";
+    if (!host.trim()) {
+      testResult = "error";
+      testMessage = "Host is required";
+      return;
+    }
+    testing = true;
+    const started = performance.now();
+    try {
+      const config = { ...buildConfig(), id: editing?.id ?? crypto.randomUUID() };
+      await invoke<boolean>("test_connection", { config });
+      const ms = Math.round(performance.now() - started);
+      testResult = "success";
+      testMessage = `Connected successfully in ${ms} ms`;
+    } catch (err) {
+      testResult = "error";
+      testMessage = String(err);
+    } finally {
+      testing = false;
     }
   }
 
@@ -74,68 +136,30 @@
       return;
     }
 
+    if (useSsh) {
+      if (!sshHost.trim()) {
+        error = "SSH Host is required when SSH Tunnel is enabled";
+        return;
+      }
+      if (!sshUser.trim()) {
+        error = "SSH Username is required when SSH Tunnel is enabled";
+        return;
+      }
+      if (!sshPrivateKey.trim() && !sshPassword) {
+        error = "SSH authentication is required: set a password or a private key";
+        return;
+      }
+      if (!sshPort || sshPort < 1 || sshPort > 65535) {
+        error = "SSH Port must be between 1 and 65535";
+        return;
+      }
+    }
+
     try {
       if (editing) {
-        await connections.save({
-          ...editing,
-          name: name.trim(),
-          folder: folder.trim() || undefined,
-          host: host.trim(),
-          port,
-          username: username.trim() || undefined,
-          password: password || undefined,
-          type: connectionType,
-          sentinel_master_name: connectionType === "sentinel" ? sentinelMasterName.trim() : undefined,
-          db,
-          key_separator: keySeparator || ":",
-          use_ssl: useSsl,
-          ssl: useSsl ? {
-            ca_cert: sslCaCert.trim() || undefined,
-            client_cert: sslClientCert.trim() || undefined,
-            client_key: sslClientKey.trim() || undefined,
-            skip_verify: false,
-          } : undefined,
-          ssh: useSsh && sshHost ? {
-            host: sshHost.trim(),
-            port: sshPort,
-            username: sshUser.trim() || "root",
-            auth: sshPrivateKey.trim() 
-              ? { keyfile: { path: sshPrivateKey.trim(), passphrase: sshPassphrase || undefined } }
-              : { password: sshPassword || "" },
-          } : undefined,
-          readonly,
-          timeout,
-        });
+        await connections.save({ ...editing, ...buildConfig() });
       } else {
-        await connections.add({
-          name: name.trim(),
-          folder: folder.trim() || undefined,
-          host: host.trim(),
-          port,
-          username: username.trim() || undefined,
-          password: password || undefined,
-          type: connectionType,
-          sentinel_master_name: connectionType === "sentinel" ? sentinelMasterName.trim() : undefined,
-          db,
-          key_separator: keySeparator || ":",
-          use_ssl: useSsl,
-          ssl: useSsl ? {
-            ca_cert: sslCaCert.trim() || undefined,
-            client_cert: sslClientCert.trim() || undefined,
-            client_key: sslClientKey.trim() || undefined,
-            skip_verify: false,
-          } : undefined,
-          ssh: useSsh && sshHost ? {
-            host: sshHost.trim(),
-            port: sshPort,
-            username: sshUser.trim() || "root",
-            auth: sshPrivateKey.trim() 
-              ? { keyfile: { path: sshPrivateKey.trim(), passphrase: sshPassphrase || undefined } }
-              : { password: sshPassword || "" },
-          } : undefined,
-          readonly,
-          timeout,
-        });
+        await connections.add(buildConfig());
       }
       onclose();
     } catch (err) {
@@ -241,7 +265,7 @@
     </div>
 
     {#if useSsl}
-      <div class="ssl-group" style="padding: 1rem; background: rgba(0, 0, 0, 0.2); border-radius: 8px; border: 1px solid var(--color-border); margin-bottom: 0.75rem;">
+      <div class="ssl-group" style="padding: 1rem; background: var(--md-surface-container); border-radius: var(--md-shape-md); border: 1px solid var(--md-outline-variant); margin-bottom: 0.75rem;">
         <label class="field" style="margin-bottom:0.5rem;">
           <span class="label">CA Certificate (Authority)</span>
           <div style="display:flex; gap:0.25rem;">
@@ -265,11 +289,18 @@
             </div>
           </label>
         </div>
+        <label class="field" style="margin-bottom:0.5rem;">
+          <span class="label">TLS Server Name (SNI override)</span>
+          <input type="text" bind:value={sslServerName} placeholder="e.g. clustercfg.example.cache.amazonaws.com" />
+        </label>
+        <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer; font-size:0.75rem; margin-top:0.5rem;">
+          <input type="checkbox" bind:checked={sslSkipVerify} style="margin:0; padding:0;" /> Skip certificate verification (insecure)
+        </label>
       </div>
     {/if}
 
     {#if useSsh}
-      <div class="ssh-group" style="padding: 1rem; background: rgba(0, 0, 0, 0.2); border-radius: 8px; border: 1px solid var(--color-border); margin-bottom: 0.75rem;">
+      <div class="ssh-group" style="padding: 1rem; background: var(--md-surface-container); border-radius: var(--md-shape-md); border: 1px solid var(--md-outline-variant); margin-bottom: 0.75rem;">
         <div class="row" style="margin-bottom:0.5rem;">
           <label class="field" style="flex:3;">
             <span class="label">SSH Host</span>
@@ -311,7 +342,14 @@
       </div>
     {/if}
 
+    {#if testMessage}
+      <p class="test-result" class:test-ok={testResult === "success"} class:test-err={testResult === "error"}>{testMessage}</p>
+    {/if}
+
     <div class="actions">
+      <button type="button" class="btn" onclick={handleTest} disabled={testing}>
+        {testing ? "Testing..." : "Test Connection"}
+      </button>
       <button type="button" class="btn" onclick={onclose}>Cancel</button>
       <button type="submit" class="btn btn-primary">
         {editing ? "Save" : "Add"}
@@ -325,12 +363,17 @@
     position: fixed;
     inset: 0;
     z-index: 50;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
+    background: var(--md-scrim);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 1rem;
+    animation: md-fade-in var(--md-motion-standard);
+  }
+
+  @keyframes md-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .modal-form {
@@ -341,18 +384,18 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.875rem;
   }
 
   .field {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.375rem;
   }
 
   .label {
-    font-size: 0.75rem;
-    color: var(--color-muted);
+    font-size: var(--md-type-label-md);
+    color: var(--md-on-surface-variant);
     font-weight: 500;
   }
 
@@ -368,17 +411,37 @@
   }
 
   .error {
-    background: color-mix(in srgb, var(--color-error) 15%, transparent);
-    color: var(--color-error);
-    padding: 0.5rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.75rem;
+    background: var(--md-error-container);
+    color: var(--md-on-error-container);
+    padding: 0.75rem 1rem;
+    border-radius: var(--md-shape-sm);
+    font-size: var(--md-type-body-sm);
+    margin: 0;
+  }
+
+  .test-result {
+    margin: 0.5rem 0 0 0;
+    padding: 0.75rem 1rem;
+    border-radius: var(--md-shape-sm);
+    font-size: var(--md-type-body-sm);
+  }
+
+  .test-ok {
+    background: color-mix(in srgb, var(--md-success) 16%, transparent);
+    color: var(--md-success);
+  }
+
+  .test-err {
+    background: var(--md-error-container);
+    color: var(--md-on-error-container);
   }
 
   .actions {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
     gap: 0.5rem;
     margin-top: 1rem;
+    flex-wrap: wrap;
   }
 </style>

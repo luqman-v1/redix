@@ -207,7 +207,7 @@
               class="history-item"
               onmousedown={() => selectHistoryItem(item)}
             >
-              <span class="history-icon">🔍</span>
+              <span class="history-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
               <span class="history-text">{item}</span>
             </button>
           {/each}
@@ -215,7 +215,7 @@
       {/if}
     </div>
     <button class="refresh-btn" onclick={() => scanKeys(true)} disabled={loading} title="Refresh">
-      🔄
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
     </button>
   </div>
 
@@ -264,7 +264,8 @@
 
   .toolbar {
     display: flex;
-    gap: 0.375rem;
+    gap: 0.5rem;
+    align-items: center;
   }
 
   .search-input-wrap {
@@ -275,72 +276,79 @@
 
   .history-dropdown {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 6px);
     left: 0;
     right: 0;
-    background: var(--color-surface-raised, #ffffff);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md, 6px);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+    background: var(--md-surface-container-high);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-md);
+    box-shadow: var(--md-elev-2);
     z-index: 100;
     display: flex;
     flex-direction: column;
-    padding: 0.25rem;
+    padding: 0.375rem;
     max-height: 220px;
     overflow-y: auto;
-    backdrop-filter: blur(12px);
+    animation: md-dialog-in var(--md-motion-standard);
   }
 
   .history-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.65rem;
+    padding: 0.375rem 0.5rem;
+    font-size: var(--md-type-label-sm);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--color-muted);
-    border-bottom: 1px solid var(--color-border);
+    color: var(--md-on-surface-variant);
+    border-bottom: 1px solid var(--md-outline-variant);
     margin-bottom: 0.25rem;
   }
 
   .clear-history-btn {
-    font-size: 0.65rem;
-    color: var(--color-error, #ef4444);
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--md-shape-full);
+    font-size: var(--md-type-label-sm);
+    font-weight: 500;
+    color: var(--md-error);
     background: none;
     border: none;
-    padding: 0;
     cursor: pointer;
   }
 
   .clear-history-btn:hover {
-    text-decoration: underline;
+    background: color-mix(in srgb, var(--md-error) 8%, transparent);
+    text-decoration: none;
   }
 
   .history-item {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.375rem 0.5rem;
+    padding: 0.5rem;
     border: none;
     background: none;
-    color: var(--color-fg);
-    font-size: 0.75rem;
+    color: var(--md-on-surface);
+    font-size: var(--md-type-body-sm);
     text-align: left;
-    border-radius: 4px;
+    border-radius: var(--md-shape-sm);
     cursor: pointer;
     width: 100%;
   }
 
   .history-item:hover {
-    background: var(--color-surface-btn-hover, rgba(0, 0, 0, 0.05));
-    color: var(--color-accent);
+    background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    color: var(--md-primary);
   }
 
   .history-icon {
-    font-size: 0.7rem;
-    opacity: 0.7;
+    display: inline-flex;
+    color: var(--md-on-surface-variant);
+    flex-shrink: 0;
   }
 
   .history-text {
@@ -352,38 +360,35 @@
 
   .pattern-input {
     flex: 1;
-    padding: 0.375rem 0.5rem;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    background: var(--color-surface-input);
-    color: var(--color-fg);
-    font-size: 0.75rem;
-    font-family: inherit;
-    outline: none;
-  }
-
-  .pattern-input:focus {
-    border-color: var(--color-accent, #5b8def);
+    min-height: 2.25rem;
+    border-radius: var(--md-shape-full) !important;
+    padding: 0.4375rem 1rem !important;
   }
 
   .refresh-btn {
-    padding: 0.375rem 0.5rem;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    background: var(--color-surface-btn);
-    color: var(--color-fg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-full);
+    background: var(--md-surface-container-high);
+    color: var(--md-on-surface-variant);
     cursor: pointer;
-    font-size: 0.75rem;
+    transition: background-color var(--md-motion-standard), color var(--md-motion-standard), box-shadow var(--md-motion-standard);
   }
 
-  .refresh-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+  .refresh-btn:hover:not(:disabled) {
+    background: var(--md-surface-container-highest);
+    color: var(--md-primary);
+    box-shadow: var(--md-elev-1);
   }
 
   .error {
-    color: var(--color-error, #e55);
-    font-size: 0.75rem;
+    color: var(--md-error);
+    font-size: var(--md-type-body-sm);
     padding: 0.25rem 0;
   }
 
@@ -391,6 +396,7 @@
     overflow-y: auto;
     flex: 1;
     min-height: 0;
+    padding-right: 0.125rem;
   }
 
   .tree-list {
@@ -399,34 +405,41 @@
   }
 
   .state-msg {
-    color: var(--color-muted);
-    font-size: 0.75rem;
+    color: var(--md-on-surface-variant);
+    font-size: var(--md-type-body-sm);
     text-align: center;
-    padding: 1rem 0;
+    padding: 1.25rem 0.5rem;
   }
 
   .key-count {
-    color: var(--color-muted);
-    font-size: 0.75rem;
-    padding: 0.5rem 0.5rem 0;
-    border-top: 1px solid var(--color-border, #333);
+    color: var(--md-on-surface-variant);
+    font-size: var(--md-type-body-sm);
+    padding: 0.625rem 0.5rem 0;
+    border-top: 1px solid var(--md-outline-variant);
     margin-top: 0.5rem;
   }
 
   .load-more-btn {
-    margin: 0.375rem 0.5rem;
-    padding: 0.375rem 0.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    background: var(--color-surface-btn);
-    color: var(--color-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    margin: 0.5rem 0.5rem 0.25rem;
+    padding: 0.375rem 1rem;
+    border: 1px solid var(--md-outline);
+    border-radius: var(--md-shape-full);
+    background: transparent;
+    color: var(--md-primary);
+    font-weight: 500;
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: var(--md-type-body-sm);
     font-family: inherit;
     text-align: center;
+    transition: background-color var(--md-motion-standard), box-shadow var(--md-motion-standard);
   }
 
-  .load-more-btn:hover {
-    background: var(--color-surface-btn-hover);
+  .load-more-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+    box-shadow: var(--md-elev-1);
   }
 </style>

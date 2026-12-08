@@ -167,14 +167,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.75rem;
     padding: 0.25rem 0;
   }
@@ -186,7 +186,7 @@
   }
 
   .count {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.6875rem;
     white-space: nowrap;
   }
@@ -195,10 +195,10 @@
     overflow: auto;
     flex: 1;
     min-height: 0;
-    background: color-mix(in srgb, var(--color-surface) 30%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+    background: color-mix(in srgb, var(--md-surface-container) 30%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
+    border-radius: var(--md-shape-md);
+    box-shadow: var(--md-elev-1);
   }
 
   .data-table {
@@ -210,15 +210,15 @@
   .data-table th {
     text-align: left;
     padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--color-border, #333);
-    color: var(--color-muted, #888);
+    border-bottom: 1px solid var(--md-outline-variant);
+    color: var(--md-on-surface-variant);
     font-weight: 600;
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     position: sticky;
     top: 0;
-    background: var(--color-surface, #1e1e1e);
+    background: var(--md-surface-container);
   }
 
   .sortable {
@@ -227,12 +227,12 @@
   }
 
   .sortable:hover {
-    color: var(--color-fg);
+    color: var(--md-on-surface);
   }
 
   .data-table td {
     padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--color-border, #333);
+    border-bottom: 1px solid var(--md-outline-variant);
     vertical-align: top;
   }
 
@@ -241,11 +241,11 @@
   }
 
   .data-table tbody tr:hover {
-    background-color: var(--color-surface, #222);
+    background-color: var(--md-surface-container);
   }
 
   .data-table code {
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     word-break: break-all;
   }

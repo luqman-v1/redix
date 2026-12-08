@@ -3,7 +3,7 @@ use redis::cluster_async::ClusterConnection;
 use redis::{FromRedisValue, Value};
 
 use crate::config::ConnectionConfig;
-use crate::redis::tls::build_tls_certificates;
+use crate::redis::tls::{build_tls_certificates, tls_mode, tls_server_name, use_tls};
 
 use super::client::RedisClient;
 use super::standalone::{convert_value, redis_value_to_string};
@@ -15,6 +15,8 @@ pub struct ClusterClient {
     conn: Option<ClusterConnection>,
     /// Cached standalone connection to entrypoint node for keyless commands (INFO, DBSIZE)
     fallback_conn: tokio::sync::Mutex<Option<redis::aio::MultiplexedConnection>>,
+    tunnel: Option<crate::redis::ssh_tunnel::SshTunnel>,
+    effective_config: Option<ConnectionConfig>,
 }
 
 impl ClusterClient {
@@ -23,42 +25,170 @@ impl ClusterClient {
             config,
             conn: None,
             fallback_conn: tokio::sync::Mutex::new(None),
+            tunnel: None,
+            effective_config: None,
         }
     }
 
     fn build_urls(&self) -> Vec<String> {
-        vec![crate::redis::build_redis_url(&self.config, false)]
+        let effective = self.effective_config.as_ref().unwrap_or(&self.config);
+        // The cluster builder has no SNI override: its initial node is
+        // dialed and verified against the URL hostname. With a TLS server
+        // name override (and no SSH tunnel rewriting the host to
+        // 127.0.0.1), seed the cluster with the canonical name so the
+        // certificate matches. Nodes from CLUSTER SLOTS keep their
+        // reported names. Under SSH the effective host is already local,
+        // and the tunnel forwards to the real entrypoint, so the
+        // override cannot be expressed as a dial host; the probe above
+        // already validated that path via the raw TLS connector.
+        if self.config.ssh.is_none() {
+            if let Some(server_name) = tls_server_name(effective) {
+                let mut seed = effective.clone();
+                seed.host = server_name;
+                return vec![crate::redis::build_redis_url(&seed, false)];
+            }
+        }
+        vec![crate::redis::build_redis_url(effective, false)]
+    }
+
+    async fn probe_seed(&self, effective: &ConnectionConfig) -> Result<(), String> {
+        // The cluster crate maps every seed failure to a bare
+        // `IoError: Failed to create initial connections` and only logs
+        // the real cause at trace level. Probe the entrypoint as a
+        // standalone client first so the caller sees the actual
+        // handshake, DNS, or auth error, and reuse that connection as
+        // the INFO/DBSIZE fallback.
+        if let Some(server_name) = tls_server_name(effective) {
+            let (conn, driver) =
+                crate::redis::tls::connect_multiplexed_with_server_name(effective, &server_name)
+                    .await
+                    .map_err(|e| {
+                        format!(
+                            "seed connection to {}:{} failed: {}",
+                            effective.host, effective.port, e
+                        )
+                    })?;
+            tokio::spawn(driver);
+            let mut guard = self.fallback_conn.lock().await;
+            *guard = Some(conn);
+            return Ok(());
+        }
+        let url = crate::redis::build_redis_url(effective, false);
+        let client = if use_tls(effective) {
+            let certs = build_tls_certificates(effective)?;
+            redis::Client::build_with_tls(url, certs)
+                .map_err(|e| format!("seed client failed: {}", e))?
+        } else {
+            redis::Client::open(url).map_err(|e| format!("seed client failed: {}", e))?
+        };
+        let conn = client
+            .get_multiplexed_async_connection()
+            .await
+            .map_err(|e| {
+                format!(
+                    "seed connection to {}:{} failed: {}",
+                    effective.host, effective.port, e
+                )
+            })?;
+        let mut guard = self.fallback_conn.lock().await;
+        *guard = Some(conn);
+        Ok(())
+    }
+
+    /// Seed-only reachability check used by the Test Connection button.
+    /// A full cluster connect also fetches CLUSTER SLOTS and opens TLS
+    /// to every reported node, which is seconds of work to answer
+    /// "can I reach host:port with these credentials". The real Connect
+    /// button still does the full topology connect.
+    pub async fn probe_only(&self) -> Result<(), String> {
+        let (_tunnel, effective) = crate::redis::ssh_tunnel::open_tunnel_for(
+            &self.config,
+            &self.config.host.clone(),
+            self.config.port,
+        )
+        .await?;
+        self.probe_seed(&effective).await
     }
 }
 
 #[async_trait]
 impl RedisClient for ClusterClient {
     async fn connect(&mut self) -> Result<(), String> {
-        let urls = self.build_urls();
-        let mut builder = redis::cluster::ClusterClientBuilder::new(urls).retries(5);
-        if self.config.readonly {
-            builder = builder.read_from_replicas();
+        // Only the entrypoint goes through SSH. Other cluster nodes are
+        // addressed by the addresses the cluster reports back, which a
+        // single local forward cannot cover.
+        let (tunnel, effective) = crate::redis::ssh_tunnel::open_tunnel_for(
+            &self.config,
+            &self.config.host.clone(),
+            self.config.port,
+        )
+        .await?;
+        self.tunnel = tunnel;
+        self.effective_config = Some(effective.clone());
+        {
+            let mut fb = self.fallback_conn.lock().await;
+            *fb = None;
         }
-
-        let use_ssl = self.config.use_ssl || self.config.ssl.is_some();
-        if use_ssl {
-            let certs = build_tls_certificates(&self.config)?;
-            builder = builder.certs(certs);
-        }
-
-        let client = builder
-            .build()
-            .map_err(|e| format!("cluster client creation failed: {}", e))?;
-        let conn = client
-            .get_async_connection()
-            .await
-            .map_err(|e| format!("cluster connection failed: {}", e))?;
+        // Probe and cluster connect both open fresh connections to the
+        // seed. Running them sequentially paid two TLS handshakes and two
+        // CLUSTER SLOTS round trips before the UI became usable. Run them
+        // concurrently: the probe still surfaces the real seed error (the
+        // cluster crate hides it behind a bare IoError) and populates the
+        // INFO/DBSIZE fallback, while the cluster connection proceeds in
+        // parallel. If the cluster connect fails, report the probe error
+        // when it also failed, since it names the actual cause.
+        let cluster_fut = async {
+            let urls = self.build_urls();
+            let mut builder = redis::cluster::ClusterClientBuilder::new(urls).retries(5);
+            if effective.readonly {
+                builder = builder.read_from_replicas();
+            }
+            if let Some(mode) = tls_mode(&effective) {
+                // `.certs()` alone forces `TlsMode::Secure` in the crate, which
+                // silently overrides `skip_verify` (the `#insecure` fragment is
+                // only consulted when no explicit mode is set). Set the mode
+                // from config first so insecure survives, then attach certs.
+                // With `tls-rustls-insecure` enabled, insecure also disables
+                // SNI, so SSH-tunnelled entrypoints keep working.
+                builder = builder.tls(mode);
+                let certs = build_tls_certificates(&effective)?;
+                builder = builder.certs(certs);
+            }
+            builder = builder
+                .connection_timeout(std::time::Duration::from_secs(effective.timeout.max(1)));
+            let client = builder
+                .build()
+                .map_err(|e| format!("cluster client creation failed: {}", e))?;
+            client
+                .get_async_connection()
+                .await
+                .map_err(|e| format!("cluster connection failed: {}", e))
+        };
+        let (probe_result, cluster_result) = tokio::join!(self.probe_seed(&effective), cluster_fut);
+        let conn = match cluster_result {
+            Ok(conn) => conn,
+            Err(cluster_err) => {
+                if let Err(probe_err) = &probe_result {
+                    return Err(probe_err.clone());
+                }
+                return Err(cluster_err);
+            }
+        };
+        probe_result?;
         self.conn = Some(conn);
         Ok(())
     }
 
     async fn disconnect(&mut self) -> Result<(), String> {
         self.conn = None;
+        {
+            let mut fb = self.fallback_conn.lock().await;
+            *fb = None;
+        }
+        self.effective_config = None;
+        if let Some(mut tunnel) = self.tunnel.take() {
+            tunnel.close().await;
+        }
         Ok(())
     }
 
@@ -87,13 +217,34 @@ impl RedisClient for ClusterClient {
             let mut fb_guard = self.fallback_conn.lock().await;
             if fb_guard.is_none() {
                 let urls = self.build_urls();
-                let fallback_client = redis::Client::open(urls[0].clone())
-                    .map_err(|err| format!("fallback client failed: {}", err))?;
-                let fb_conn = fallback_client
-                    .get_multiplexed_async_connection()
+                // Must match the cluster connection above: `Client::open`
+                // on a rediss URL still wraps TLS, but without certs a
+                // custom CA or mTLS entrypoint rejects the handshake.
+                let effective = self.effective_config.as_ref().unwrap_or(&self.config);
+                if let Some(server_name) = tls_server_name(effective) {
+                    let (conn, driver) = crate::redis::tls::connect_multiplexed_with_server_name(
+                        effective,
+                        &server_name,
+                    )
                     .await
                     .map_err(|err| format!("fallback conn failed: {}", err))?;
-                *fb_guard = Some(fb_conn);
+                    tokio::spawn(driver);
+                    *fb_guard = Some(conn);
+                } else {
+                    let fallback_client = if use_tls(effective) {
+                        let certs = build_tls_certificates(effective)?;
+                        redis::Client::build_with_tls(urls[0].clone(), certs)
+                            .map_err(|err| format!("fallback client failed: {}", err))?
+                    } else {
+                        redis::Client::open(urls[0].clone())
+                            .map_err(|err| format!("fallback client failed: {}", err))?
+                    };
+                    let fb_conn = fallback_client
+                        .get_multiplexed_async_connection()
+                        .await
+                        .map_err(|err| format!("fallback conn failed: {}", err))?;
+                    *fb_guard = Some(fb_conn);
+                }
             }
             let mut fb = fb_guard.as_ref().unwrap().clone();
             drop(fb_guard);
@@ -283,5 +434,63 @@ mod tests {
         let client = ClusterClient::new(config);
         let urls = client.build_urls();
         assert_eq!(urls, vec!["redis://admin:secret@10.0.0.1:7001"]);
+    }
+
+    #[test]
+    fn tls_urls_use_rediss_scheme() {
+        let mut config = ConnectionConfig::new("cluster-tls", "example.com", 6380);
+        config.connection_type = ConnectionType::Cluster;
+        config.use_ssl = true;
+        let client = ClusterClient::new(config);
+        assert_eq!(client.build_urls(), vec!["rediss://example.com:6380"]);
+    }
+
+    #[test]
+    fn build_urls_seeds_with_server_name_override() {
+        let mut config = ConnectionConfig::new(
+            "cluster-tls",
+            "my-cluster.example.com",
+            6379,
+        );
+        config.connection_type = ConnectionType::Cluster;
+        config.use_ssl = true;
+        config.ssl = Some(crate::config::SslConfig {
+            server_name: Some(
+                "clustercfg.my-cluster-abc123xyz.apse1.cache.amazonaws.com"
+                    .to_string(),
+            ),
+            ..Default::default()
+        });
+        let client = ClusterClient::new(config);
+        assert_eq!(
+            client.build_urls(),
+            vec![
+                "rediss://clustercfg.my-cluster-abc123xyz.apse1.cache.amazonaws.com:6379"
+            ]
+        );
+    }
+
+    #[test]
+    fn seed_probe_surfaces_real_error_instead_of_cluster_ioerror() {
+        // The cluster crate collapses every seed failure into
+        // `IoError: Failed to create initial connections` (real cause at
+        // trace only). The standalone probe must return the underlying
+        // error synchronously so the UI can show it.
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut config = ConnectionConfig::new("cluster-dead", "127.0.0.1", 6399);
+        config.connection_type = ConnectionType::Cluster;
+        let client = ClusterClient::new(config.clone());
+        let err = runtime.block_on(client.probe_seed(&config)).unwrap_err();
+        assert!(
+            err.contains("seed connection to 127.0.0.1:6399 failed"),
+            "unexpected probe error: {err}"
+        );
+        assert!(
+            !err.contains("Failed to create initial connections"),
+            "probe must not hide the cause behind the cluster IoError: {err}"
+        );
     }
 }

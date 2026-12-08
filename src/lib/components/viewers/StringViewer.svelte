@@ -117,14 +117,14 @@
   }
 
   .state-msg {
-    color: var(--color-muted, #888);
+    color: var(--md-on-surface-variant);
     font-size: 0.75rem;
     text-align: center;
     padding: 1rem 0;
   }
 
   .error {
-    color: var(--color-error, #e55);
+    color: var(--md-error);
     font-size: 0.75rem;
     padding: 0.25rem 0;
   }
@@ -142,56 +142,49 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding: 0.125rem 0.375rem;
-    border-radius: 3px;
-    background: var(--color-surface-raised, #222);
-    color: var(--color-muted, #888);
-    border: 1px solid var(--color-border, #333);
+    border-radius: var(--md-shape-xs);
+    background: var(--md-surface-container-high);
+    color: var(--md-on-surface-variant);
+    border: 1px solid var(--md-outline-variant);
     margin-right: auto;
   }
 
   .format-badge[data-format="json"] {
-    color: var(--color-accent, #5b8def);
-    border-color: var(--color-accent, #5b8def);
+    color: var(--md-primary);
+    border-color: var(--md-primary);
   }
 
   .format-badge[data-format="xml"] {
-    color: #c08;
-    border-color: #c08;
+    color: var(--md-warning);
+    border-color: var(--md-warning);
   }
 
   .format-badge[data-format="binary"] {
-    color: #e8a427;
-    border-color: #e8a427;
+    color: var(--md-warning);
+    border-color: var(--md-warning);
   }
 
   .btn {
-    padding: 0.25rem 0.625rem;
-    border: 1px solid var(--color-border, #333);
-    border-radius: 4px;
-    background: var(--color-input-bg, #1a1a1a);
-    color: var(--color-fg);
-    cursor: pointer;
-    font-size: 0.75rem;
+    min-height: 2rem;
+    padding: 0.375rem 1rem;
+    font-size: var(--md-type-label-md);
   }
 
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+
 
   .value-block {
-    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
-    border-radius: 8px;
+    background: color-mix(in srgb, var(--md-surface-container) 60%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
+    border-radius: var(--md-shape-md);
     padding: 1.25rem;
     overflow: auto;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.75rem;
     line-height: 1.6;
-    color: var(--color-fg);
+    color: var(--md-on-surface);
     white-space: pre-wrap;
     word-break: break-all;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    box-shadow: var(--md-elev-1);
   }
 
   /* Syntax Highlighting Themes */
