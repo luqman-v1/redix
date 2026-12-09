@@ -181,12 +181,16 @@ impl ConnectionStore {
     }
 }
 
+/// The directory holding `connections.enc` and the `mcp` state.
+pub fn config_dir() -> PathBuf {
+    dirs::config_dir()
+        .expect("failed to get config dir")
+        .join("redix")
+}
+
 impl Default for ConnectionStore {
     fn default() -> Self {
-        let config_dir = dirs::config_dir()
-            .expect("failed to get config dir")
-            .join("redix");
-        Self::new(&config_dir)
+        Self::new(&config_dir())
     }
 }
 

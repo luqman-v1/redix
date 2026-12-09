@@ -28,7 +28,7 @@ pub struct ScanResult {
     pub keys: Vec<KeyInfo>,
 }
 
-async fn ttls_for_keys(
+pub(crate) async fn ttls_for_keys(
     client: &std::sync::Arc<dyn crate::redis::client::RedisClient>,
     keys: &[String],
 ) -> Vec<i64> {

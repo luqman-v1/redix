@@ -35,6 +35,39 @@ Redix comes loaded with enterprise-grade features out of the box. Check out our 
 * **💾 Two-Way Data Import & Export (CSV)**
 * **⏱️ Live TTL Monitoring**
 
+### MCP Server for AI Agents
+
+`redix mcp` speaks the Model Context Protocol over stdio, so a coding agent can read the connections you already saved in Redix. Point your agent's MCP config at the binary:
+
+```json
+{
+  "mcpServers": {
+    "redix": {
+      "command": "redix",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Use `src-tauri/target/release/redix` or the bundled `Redix.app/Contents/MacOS/redix` when the binary is not on `PATH`. Run `redix mcp --help` for the same summary offline.
+
+Tools: `list_connections`, `connect`, `disconnect`, `scan_keys`, `get_key`, `execute_command`, `server_info`.
+
+Without `--allow` every tool is available. Restrict the agent with `--allow` or the `REDIX_MCP_ALLOW` environment variable:
+
+```json
+"args": ["mcp", "--allow", "scan_keys,get_key,server_info"]
+```
+
+`--allow none` exposes nothing, and an unknown name fails at startup instead of silently widening access. Restricted tools also disappear from `tools/list`, so the agent only sees what it may call. Credentials stay in the encrypted store: the agent gets ids, hosts, and flags, never passwords. Connections marked read-only still reject writes such as `SET` or `FLUSHALL`.
+
+### MCP status in the app
+
+The sidebar header shows the MCP state: a green dot with a count while agents are connected, amber when idle, red when MCP is off. Open it to see each agent (client name and version from its handshake, pid, tool calls and last tool) and to switch MCP access off.
+
+Turning it off makes a running server reject calls immediately and exit within about five seconds, and a new `redix mcp` process refuses to start. The flag lives in `redix/mcp/settings.json` under your platform config directory, so agents that run without the GUI open follow the same switch.
+
 ## 🛠️ Tech Stack
 
 - **Frontend:** [Svelte 5](https://svelte.dev/) + [Vite](https://vitejs.dev/)

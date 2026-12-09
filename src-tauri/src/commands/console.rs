@@ -12,7 +12,7 @@ pub struct CommandResult {
 
 /// Parse a Redis command string, respecting single and double quotes.
 /// e.g. `SET key "hello world"` → ["SET", "key", "hello world"]
-fn parse_command(input: &str) -> Vec<String> {
+pub(crate) fn parse_command(input: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut current = String::new();
     let mut chars = input.chars().peekable();

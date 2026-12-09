@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod config;
+pub mod mcp;
 pub mod redis;
 
 use std::collections::HashMap;
@@ -67,6 +68,8 @@ pub fn run() {
             commands::memory::analyze_memory,
             commands::slowlog::get_slow_logs,
             commands::slowlog::reset_slow_logs,
+            commands::mcp::mcp_status,
+            commands::mcp::set_mcp_enabled,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
