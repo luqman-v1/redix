@@ -2,7 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { untrack, onMount } from "svelte";
   import { buildTree } from "$lib/utils/tree-builder";
-  import type { TreeNode } from "$lib/utils/tree-builder";
+  import type { TreeNode, KeyInfo } from "$lib/utils/tree-builder";
   import TreeNodeComponent from "./TreeNode.svelte";
 
   interface Props {
@@ -17,17 +17,39 @@
   const PAGE_SIZE = 500;
   const MAX_SCAN_PAGES = 20;
   const MAX_KEYS = 10000;
+  // The tree is not virtualized, so "Load All" stops here instead of letting
+  // a huge database freeze the sidebar.
+  const LOAD_ALL_MAX_KEYS = 50000;
+  // Past this many keys in the database, Load All asks before it starts.
+  const CONFIRM_LOAD_ALL_ABOVE = 100000;
   const HISTORY_KEY = "redix_search_history";
+
+  type ScanPage = { cursor: number; keys: KeyInfo[] };
 
   let pattern = $state("*");
   let loading = $state(false);
-  let allKeys = $state<{key: string; ttl: number}[]>([]);
-  let displayedCount = $state(0);
-  let tree = $state<TreeNode[]>([]);
+  let loadingAll = $state(false);
+  let stopping = $state(false);
+  let stopped = $state(false);
+  let confirmingLoadAll = $state(false);
+  let checkingSize = $state(false);
+  let dbSize = $state(0);
+  let tree = $state.raw<TreeNode[]>([]);
   let expandedPaths = $state<Set<string>>(new Set());
   let keyCount = $state(0);
   let error = $state<string | null>(null);
   let searchHistory = $state<string[]>([]);
+
+  // Plain collections: a scan adds thousands of keys per round, and deep
+  // reactivity on every one of them would cost more than rendering them.
+  let scannedKeys: KeyInfo[] = [];
+  let seenKeys = new Set<string>();
+  let knownRoots = new Set<string>();
+  // Resuming a scan must keep using the pattern that produced its cursor,
+  // even if the input has been edited since.
+  let activePattern = "*";
+  let scanId = 0;
+  let lastRender = 0;
 
   function loadSearchHistory() {
     try {
@@ -77,14 +99,34 @@
     isMounted = true;
     loadSearchHistory();
     const interval = setInterval(() => { nowTick++; }, 1000);
-    return () => { isMounted = false; clearInterval(interval); };
+    document.addEventListener("keydown", handleKeydown);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      document.removeEventListener("keydown", handleKeydown);
+    };
   });
 
-  function updateTree() {
-    const slice = allKeys.slice(0, displayedCount);
-    keyCount = allKeys.length;
-    tree = buildTree(slice, separator);
-    if (tree.length <= 8) expandedPaths = new Set(tree.map((n) => n.path));
+  function renderTree(force = false) {
+    keyCount = scannedKeys.length;
+    const now = performance.now();
+    // buildTree walks every key, so repaint less often as the scan grows.
+    if (!force && now - lastRender < Math.max(250, scannedKeys.length / 100)) return;
+    lastRender = now;
+    tree = buildTree(scannedKeys, separator);
+    expandNewRoots();
+  }
+
+  // Only roots seen for the first time open themselves, so a folder the user
+  // collapsed stays collapsed while the scan keeps streaming in.
+  function expandNewRoots() {
+    const fresh = tree.filter((node) => !knownRoots.has(node.path));
+    if (fresh.length === 0) return;
+    for (const node of fresh) knownRoots.add(node.path);
+    if (tree.length > 8) return;
+    const next = new Set(expandedPaths);
+    for (const node of fresh) next.add(node.path);
+    expandedPaths = next;
   }
 
   function toggleNode(path: string) {
@@ -95,67 +137,143 @@
   }
 
   let currentCursor = $state(0);
-  async function scanKeys(reset = true) {
-    if (loading) return;
-    loading = true;
-    error = null;
 
-    if (reset) {
-      tree = [];
-      allKeys = [];
-      keyCount = 0;
-      displayedCount = 0;
-      currentCursor = 0;
-      if (pattern) {
-        saveSearchHistory(pattern);
-      }
+  function cancelScan() {
+    stopping = true;
+  }
+
+  // Escape stops a running scan. A dialog on top owns Escape, so it is left alone.
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".backdrop")) return;
+    if (loading) {
+      e.preventDefault();
+      cancelScan();
+    } else if (confirmingLoadAll) {
+      confirmingLoadAll = false;
     }
+  }
+
+  // SCAN walks every key even when the pattern matches few, so the cost of
+  // Load All follows the database size, not the match count.
+  async function requestLoadAll() {
+    if (checkingSize) return;
+    checkingSize = true;
+    const size = await fetchDbSize();
+    checkingSize = false;
+    if (!isMounted) return;
+    if (size !== null && size > CONFIRM_LOAD_ALL_ABOVE) {
+      dbSize = size;
+      confirmingLoadAll = true;
+      return;
+    }
+    scanKeys(false, true);
+  }
+
+  function confirmLoadAll() {
+    confirmingLoadAll = false;
+    scanKeys(false, true);
+  }
+
+  // An unreadable size must not block Load All, so a failure means "no warning".
+  async function fetchDbSize(): Promise<number | null> {
+    try {
+      const response = await invoke<{ result: { type: string; value: number } }>("execute_command", {
+        connectionId,
+        command: "DBSIZE",
+      });
+      return response.result.type === "Integer" ? response.result.value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function scanKeys(reset = true, all = false) {
+    if (loading && !reset) return;
+    const id = ++scanId;
+    stopping = false;
+    loading = true;
+    loadingAll = all;
+    stopped = false;
+    confirmingLoadAll = false;
+    error = null;
+    if (reset) resetKeys();
 
     try {
-      let newKeys: {key: string; ttl: number}[] = [];
-      let c = currentCursor;
-      let iterations = 0;
-      
-      const isWildcard = pattern.includes('*') || pattern.includes('?') || pattern.includes('[');
-      if (!isWildcard && pattern) {
-        // exact match fallback: single round-trip for type+ttl
-        const meta = await invoke<{ type: string; ttl: number }>("get_key_meta", { connectionId, key: pattern });
-        if (meta.type !== "none") {
-          newKeys.push({ key: pattern, ttl: meta.ttl });
-        }
-        c = 0;
-      } else {
-        do {
-          if (iterations > 0 && c === 0) break;
-          const result = await invoke<{ cursor: number; keys: {key: string; ttl: number}[] }>(
-            "scan_keys",
-            {
-              connectionId,
-              cursor: c,
-              count: 1000,
-              pattern,
-            }
-          );
-          if (!isMounted) return;
-          c = result.cursor;
-          newKeys.push(...result.keys);
-          iterations++;
-          // ponytail: removed iteration limit so sparse wildcard searches (e.g. foo:*) 
-          // don't abort prematurely on huge DBs. Will scan until PAGE_SIZE found or DB end.
-        } while (newKeys.length < PAGE_SIZE && c !== 0 && iterations < MAX_SCAN_PAGES);
-      }
-
-      currentCursor = c;
-      const keyMap = new Map();
-      for (const item of allKeys) keyMap.set(item.key, item);
-      for (const item of newKeys) keyMap.set(item.key, item);
-      allKeys = Array.from(keyMap.values()).slice(0, MAX_KEYS);
-      displayedCount = allKeys.length;
-      updateTree();
+      if (isExactKey(activePattern)) await loadExactKey(id);
+      else await streamKeys(id, all);
+      if (id !== scanId || !isMounted) return;
+      stopped = stopping;
+      renderTree(true);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (id === scanId) error = e instanceof Error ? e.message : String(e);
     } finally {
-      loading = false;
+      // A newer scan owns these flags once it has started.
+      if (id === scanId) {
+        loading = false;
+        loadingAll = false;
+        stopping = false;
+      }
+    }
+  }
+
+  function resetKeys() {
+    scannedKeys = [];
+    seenKeys = new Set();
+    knownRoots = new Set();
+    tree = [];
+    keyCount = 0;
+    currentCursor = 0;
+    lastRender = 0;
+    activePattern = pattern;
+    if (pattern) saveSearchHistory(pattern);
+  }
+
+  function isExactKey(candidate: string) {
+    return candidate !== "" && !/[*?[]/.test(candidate);
+  }
+
+  // One round-trip for type and ttl; SCAN would walk the whole keyspace.
+  async function loadExactKey(id: number) {
+    const meta = await invoke<{ type: string; ttl: number }>("get_key_meta", {
+      connectionId,
+      key: activePattern,
+    });
+    if (id !== scanId || !isMounted) return;
+    currentCursor = 0;
+    if (meta.type !== "none") addKeys([{ key: activePattern, ttl: meta.ttl }]);
+  }
+
+  // Each SCAN round lands in the tree as it arrives, so results appear while
+  // the scan is still running and Stop keeps whatever was found.
+  async function streamKeys(id: number, all: boolean) {
+    const cap = all ? LOAD_ALL_MAX_KEYS : MAX_KEYS;
+    const startCount = scannedKeys.length;
+    let rounds = 0;
+    do {
+      const page = await invoke<ScanPage>("scan_keys", {
+        connectionId,
+        cursor: currentCursor,
+        count: 1000,
+        pattern: activePattern,
+      });
+      if (id !== scanId || !isMounted) return;
+      currentCursor = page.cursor;
+      addKeys(page.keys);
+      rounds++;
+      renderTree();
+    } while (
+      currentCursor !== 0 &&
+      !stopping &&
+      scannedKeys.length < cap &&
+      (all || (scannedKeys.length - startCount < PAGE_SIZE && rounds < MAX_SCAN_PAGES))
+    );
+  }
+
+  function addKeys(batch: KeyInfo[]) {
+    for (const item of batch) {
+      if (seenKeys.has(item.key)) continue;
+      seenKeys.add(item.key);
+      scannedKeys.push(item);
     }
   }
 
@@ -214,7 +332,7 @@
         </div>
       {/if}
     </div>
-    <button class="refresh-btn" onclick={() => scanKeys(true)} disabled={loading} title="Refresh">
+    <button class="refresh-btn" onclick={() => scanKeys(true)} title="Refresh">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
     </button>
   </div>
@@ -224,33 +342,67 @@
   {/if}
 
   <div class="tree-scroll">
-    {#if loading && tree.length === 0}
-      <div class="state-msg">Scanning keys...</div>
-    {:else if !loading && keyCount === 0 && !error}
-      <div class="state-msg">No keys found</div>
-    {:else}
+    {#if tree.length > 0}
       <div class="tree-list">
         {#each tree as node (node.path)}
           <TreeNodeComponent {node} depth={0} {onselect} {expandedPaths} ontoggle={toggleNode} now={nowTick} />
         {/each}
       </div>
-      {#if keyCount > 0 || currentCursor !== 0}
-        <div class="key-count">
-          Showing {displayedCount} keys
-          {#if allKeys.length >= MAX_KEYS && currentCursor !== 0}
-            (capped at {MAX_KEYS} — refine pattern)
-          {:else if currentCursor === 0}
-            (All loaded)
-          {/if}
-        </div>
-        {#if currentCursor !== 0 && allKeys.length < MAX_KEYS}
-          <button class="load-more-btn" onclick={() => scanKeys(false)} disabled={loading}>
-            {loading ? 'Scanning DB...' : 'Scan More Keys'}
-          </button>
-        {/if}
-      {/if}
+    {:else if !loading && !error}
+      <div class="state-msg">
+        {currentCursor === 0 ? "No keys found" : "No matches yet. Scan more to keep looking."}
+      </div>
     {/if}
   </div>
+
+  {#if loading}
+    <div class="scan-status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="scan-text">
+        {loadingAll ? "Loading all" : "Scanning"}: {keyCount.toLocaleString()} found
+      </span>
+      <button class="stop-btn" onclick={cancelScan} disabled={stopping} title="Stop scanning (Esc)">
+        {stopping ? "Stopping..." : "Stop"}
+      </button>
+    </div>
+  {:else if keyCount > 0 || currentCursor !== 0}
+    <div class="key-count">
+      Showing {keyCount.toLocaleString()} {keyCount === 1 ? "key" : "keys"}
+      {#if currentCursor === 0}
+        (All loaded)
+      {:else if keyCount >= LOAD_ALL_MAX_KEYS}
+        (capped at {LOAD_ALL_MAX_KEYS.toLocaleString()}, refine pattern)
+      {:else if stopped}
+        (stopped)
+      {:else}
+        (more available)
+      {/if}
+    </div>
+    {#if confirmingLoadAll}
+      <div class="confirm-load-all">
+        <p>
+          This database has about {dbSize.toLocaleString()} keys. Load All walks every one of them
+          and shows at most {LOAD_ALL_MAX_KEYS.toLocaleString()}. It can be slow; press Esc to stop.
+        </p>
+        <div class="scan-actions">
+          <button class="load-more-btn load-all-btn" onclick={confirmLoadAll}>Load All</button>
+          <button class="load-more-btn" onclick={() => (confirmingLoadAll = false)}>Cancel</button>
+        </div>
+      </div>
+    {:else if currentCursor !== 0 && keyCount < LOAD_ALL_MAX_KEYS}
+      <div class="scan-actions">
+        {#if keyCount < MAX_KEYS}
+          <button class="load-more-btn" onclick={() => scanKeys(false)}>Scan More Keys</button>
+        {/if}
+        <button
+          class="load-more-btn load-all-btn"
+          onclick={requestLoadAll}
+          disabled={checkingSize}
+          title="Scan the whole database. Can be slow on large databases; press Stop or Esc at any time."
+        >{checkingSize ? "Checking..." : "Load All Keys"}</button>
+      </div>
+    {/if}
+  {/if}
 </div>
 
 <style>
@@ -411,12 +563,81 @@
     padding: 1.25rem 0.5rem;
   }
 
-  .key-count {
+  .key-count,
+  .scan-status {
     color: var(--md-on-surface-variant);
     font-size: var(--md-type-body-sm);
     padding: 0.625rem 0.5rem 0;
     border-top: 1px solid var(--md-outline-variant);
-    margin-top: 0.5rem;
+  }
+
+  .scan-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .scan-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .spinner {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    border: 2px solid var(--md-outline-variant);
+    border-top-color: var(--md-primary);
+    border-radius: var(--md-shape-full);
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 2.4s; }
+  }
+
+  .stop-btn {
+    flex-shrink: 0;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.875rem;
+    border: 1px solid var(--md-outline);
+    border-radius: var(--md-shape-full);
+    background: transparent;
+    color: var(--md-primary);
+    font: inherit;
+    font-size: var(--md-type-body-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--md-motion-standard);
+  }
+
+  .stop-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+  }
+
+  .stop-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .stop-btn:focus-visible,
+  .load-more-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
+  }
+
+  .scan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0 0.5rem 0.25rem;
   }
 
   .load-more-btn {
@@ -424,7 +645,7 @@
     align-items: center;
     justify-content: center;
     min-height: 2.25rem;
-    margin: 0.5rem 0.5rem 0.25rem;
+    margin: 0;
     padding: 0.375rem 1rem;
     border: 1px solid var(--md-outline);
     border-radius: var(--md-shape-full);
@@ -441,5 +662,31 @@
   .load-more-btn:hover:not(:disabled) {
     background: color-mix(in srgb, var(--md-primary) 8%, transparent);
     box-shadow: var(--md-elev-1);
+  }
+
+  .load-all-btn {
+    color: var(--md-error);
+  }
+
+  .load-all-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--md-error) 8%, transparent);
+  }
+
+  .confirm-load-all {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0 0.5rem 0.25rem;
+  }
+
+  .confirm-load-all p {
+    margin: 0;
+    font-size: var(--md-type-body-sm);
+    line-height: 1.45;
+    color: var(--md-on-surface-variant);
+  }
+
+  .confirm-load-all .scan-actions {
+    padding: 0;
   }
 </style>

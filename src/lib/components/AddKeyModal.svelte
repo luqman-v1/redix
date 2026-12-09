@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import { onMount } from "svelte";
   import { toasts } from "$lib/stores/toasts";
 
   let { connectionId, onSave, onCancel }: { connectionId: string, onSave: (key: string) => void, onCancel: () => void } = $props();
@@ -21,6 +22,14 @@
   let zsetMember = $state("");
 
   let saving = $state(false);
+
+  const TYPES = [
+    { id: "string", label: "String" },
+    { id: "hash", label: "Hash" },
+    { id: "list", label: "List" },
+    { id: "set", label: "Set" },
+    { id: "zset", label: "Sorted Set" },
+  ];
 
   let stringFormat = $state("text");
   let stringError = $state("");
@@ -107,6 +116,27 @@
       saving = false;
     }
   }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (saving) return;
+    if (e.key === "Escape") {
+      onCancel();
+      return;
+    }
+    // A focused button already runs its own action on Enter, and a select
+    // uses Enter to pick an option, so neither may also create the key.
+    const target = e.target;
+    if (target instanceof HTMLButtonElement || target instanceof HTMLSelectElement) return;
+    if (e.key === "Enter" && !e.shiftKey && !(target instanceof HTMLTextAreaElement)) {
+      e.preventDefault();
+      handleSave();
+    }
+  }
+
+  onMount(() => {
+    document.addEventListener("keydown", handleKeydown);
+    return () => document.removeEventListener("keydown", handleKeydown);
+  });
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -114,23 +144,27 @@
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && onCancel()}>
   <div class="modal">
     <div class="modal-header">
-      <h3 class="modal-title">New Redis Key</h3>
+      <div>
+        <h3 class="modal-title">New Redis Key</h3>
+        <p class="modal-sub">Pick a type, name the key, then set its first value.</p>
+      </div>
       <button class="close-btn" aria-label="Close" onclick={onCancel}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
     </div>
-    
+
     <div class="modal-body">
       <div class="form-group">
         <label for="add-key-type">Type</label>
-        <select id="add-key-type" class="input" bind:value={keyType}>
-          <option value="string">String</option>
-          <option value="hash">Hash</option>
-          <option value="list">List</option>
-          <option value="set">Set</option>
-          <option value="zset">Sorted Set (ZSet)</option>
-        </select>
+        <div class="type-tabs" role="radiogroup" aria-label="Key type">
+          {#each TYPES as type (type.id)}
+            <button
+              class="type-tab"
+              role="radio"
+              aria-checked={keyType === type.id}
+              onclick={() => (keyType = type.id)}
+            >{type.label}</button>
+          {/each}
+        </div>
       </div>
-
-      <hr class="divider" />
 
       <div class="form-group">
         <label for="add-key-name">Key Name</label>
@@ -140,18 +174,18 @@
 
       {#if keyType === "string"}
         <div class="form-group">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label for="add-string-format">Value</label>
-            <select id="add-string-format" class="input" bind:value={stringFormat} style="padding:0.125rem 0.375rem; font-size:0.6875rem;">
+          <div class="field-head">
+            <label for="add-string-value">Value</label>
+            <select id="add-string-format" class="input format-select" bind:value={stringFormat}>
               <option value="text">Plain Text</option>
               <option value="json-pretty">JSON Pretty</option>
               <option value="json-minify">JSON Minify</option>
             </select>
           </div>
           {#if stringError}
-            <div style="color:var(--color-error); font-size:0.75rem;">{stringError}</div>
+            <div class="field-error">{stringError}</div>
           {/if}
-          <textarea id="add-string-value" class="input textarea" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={stringValue} placeholder="String value..." rows="6"></textarea>
+          <textarea id="add-string-value" class="input textarea" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={stringValue} placeholder="String value..." rows="7"></textarea>
         </div>
       {:else if keyType === "hash"}
         <div class="form-group">
@@ -185,10 +219,13 @@
     </div>
 
     <div class="modal-footer">
-      <button class="btn" onclick={onCancel} disabled={saving}>Cancel</button>
-      <button class="btn btn-primary" onclick={handleSave} disabled={saving}>
-        {saving ? "Creating..." : "Create Key"}
-      </button>
+      <span class="footer-hint">Press <kbd>Enter</kbd> to create</span>
+      <div class="footer-actions">
+        <button class="btn" onclick={onCancel} disabled={saving}>Cancel</button>
+        <button class="btn btn-primary" onclick={handleSave} disabled={saving}>
+          {saving ? "Creating..." : "Create Key"}
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -214,10 +251,9 @@
     background: var(--md-surface-container-high);
     border: 1px solid var(--md-outline-variant);
     border-radius: var(--md-shape-xl);
-    width: 28rem;
+    width: 30rem;
     max-width: 90vw;
     max-height: 90vh;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     box-shadow: var(--md-elev-3);
@@ -226,9 +262,10 @@
 
   .modal-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    padding: 1.25rem 1.5rem 0.5rem;
+    gap: 1rem;
+    padding: 1.5rem 1.5rem 1rem;
   }
 
   .modal-title {
@@ -238,12 +275,19 @@
     margin: 0;
   }
 
+  .modal-sub {
+    margin: 0.25rem 0 0;
+    font-size: var(--md-type-body-sm);
+    color: var(--md-on-surface-variant);
+  }
+
   .close-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 2.25rem;
     height: 2.25rem;
+    flex-shrink: 0;
     background: none;
     border: none;
     color: var(--md-on-surface-variant);
@@ -259,17 +303,23 @@
     background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
   }
 
+  .close-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
+  }
+
   .modal-body {
-    padding: 0.75rem 1.5rem 1rem;
+    padding: 0 1.5rem 1.25rem;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.125rem;
+    overflow-y: auto;
   }
 
   .form-group {
     display: flex;
     flex-direction: column;
-    gap: 0.375rem;
+    gap: 0.5rem;
   }
 
   .form-group label {
@@ -278,21 +328,94 @@
     color: var(--md-on-surface-variant);
   }
 
+  .type-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .type-tab {
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--md-shape-sm);
+    border: 1px solid var(--md-outline);
+    background: transparent;
+    color: var(--md-on-surface-variant);
+    font: inherit;
+    font-size: var(--md-type-label-lg);
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color var(--md-motion-standard),
+      border-color var(--md-motion-standard),
+      color var(--md-motion-standard);
+  }
+
+  .type-tab:hover {
+    background: color-mix(in srgb, var(--md-primary) 8%, transparent);
+    color: var(--md-on-surface);
+  }
+
+  .type-tab[aria-checked="true"] {
+    background: var(--md-primary-container);
+    border-color: transparent;
+    color: var(--md-on-primary-container);
+  }
+
+  .type-tab:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
+  }
+
+  .field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .format-select {
+    width: auto;
+    padding: 0.3rem 2rem 0.3rem 0.55rem;
+    font-size: var(--md-type-label-md);
+    background-position: right 0.5rem center;
+  }
+
+  .field-error {
+    color: var(--md-error);
+    font-size: var(--md-type-body-sm);
+  }
+
   .textarea {
     resize: vertical;
     font-family: var(--font-mono);
-  }
-
-  .divider {
-    border: none;
-    border-top: 1px solid var(--md-outline-variant);
-    margin: 0;
+    line-height: 1.5;
   }
 
   .modal-footer {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.5rem 1.25rem;
+    border-top: 1px solid var(--md-outline-variant);
+  }
+
+  .footer-hint {
+    font-size: var(--md-type-label-md);
+    color: var(--md-on-surface-variant);
+  }
+
+  .footer-hint kbd {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: var(--md-shape-xs);
+    border: 1px solid var(--md-outline);
+    background: var(--md-surface-container-lowest);
+  }
+
+  .footer-actions {
+    display: flex;
     gap: 0.5rem;
-    padding: 0.75rem 1.5rem 1.25rem;
   }
 </style>

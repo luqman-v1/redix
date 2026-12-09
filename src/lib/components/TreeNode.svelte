@@ -72,6 +72,16 @@
     <span class="toggle" class:open={isOpen} aria-hidden="true">
       <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </span>
+    <span class="folder-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        {#if isOpen}
+          <path d="M3 19V6a1 1 0 0 1 1-1h4.5l2 2.5H19a1 1 0 0 1 1 1V10"></path>
+          <path d="M3 19l2.4-7.2a1 1 0 0 1 .95-.8H21a1 1 0 0 1 .95 1.3L19.8 18.3a1 1 0 0 1-.95.7H3z"></path>
+        {:else}
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        {/if}
+      </svg>
+    </span>
     <span class="name">{node.name}</span>
     <span class="badge">{node.count}</span>
   </button>
@@ -131,6 +141,17 @@
 
   .toggle.open {
     transform: rotate(90deg);
+  }
+
+  .folder-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--md-on-surface-variant);
+    transition: color var(--md-motion-standard);
+  }
+
+  .tree-item.folder:hover .folder-icon {
+    color: var(--md-primary);
   }
 
   .toggle-spacer {
