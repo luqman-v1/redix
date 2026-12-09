@@ -18,6 +18,7 @@
   let formatted = $state("");
   let format = $state<string>("text");
   let highlighted = $derived(highlightSyntax(formatted, format));
+  let size = $derived(new TextEncoder().encode(rawValue).length);
   let editing = $state(false);
   let editValue = $state("");
   let saving = $state(false);
@@ -80,18 +81,28 @@
   });
 </script>
 
-<div class="viewer">
+<div class="viewer vw">
   {#if loading}
     <div class="state-msg">Loading...</div>
   {:else if error}
     <div class="error">{error}</div>
   {:else}
-    <div class="toolbar">
-      <span class="format-badge" data-format={format}>{format}</span>
-      <button class="btn" onclick={copyValue}>Copy</button>
-      {#if !editing}
-        <button class="btn" onclick={startEdit}>Edit</button>
-      {/if}
+    <div class="vw-toolbar">
+      <span class="vw-badge" data-format={format}>{format}</span>
+      <span class="vw-count">{size.toLocaleString()} {size === 1 ? "byte" : "bytes"}</span>
+
+      <div class="vw-actions">
+        <button class="btn btn-secondary" onclick={copyValue}>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          Copy
+        </button>
+        {#if !editing}
+          <button class="btn btn-primary" onclick={startEdit}>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+            Edit
+          </button>
+        {/if}
+      </div>
     </div>
 
     {#if editing}
@@ -103,90 +114,11 @@
       />
     {/if}
 
-    <pre class="value-block"><code>{@html highlighted}</code></pre>
+    <pre class="vw-block"><code>{@html highlighted}</code></pre>
   {/if}
 </div>
 
 <style>
-  .viewer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 0;
-    padding: 0.375rem 0.625rem;
-  }
-
-  .state-msg {
-    color: var(--md-on-surface-variant);
-    font-size: 0.75rem;
-    text-align: center;
-    padding: 1rem 0;
-  }
-
-  .error {
-    color: var(--md-error);
-    font-size: 0.75rem;
-    padding: 0.25rem 0;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    justify-content: flex-end;
-  }
-
-  .format-badge {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    padding: 0.125rem 0.375rem;
-    border-radius: var(--md-shape-xs);
-    background: var(--md-surface-container-high);
-    color: var(--md-on-surface-variant);
-    border: 1px solid var(--md-outline-variant);
-    margin-right: auto;
-  }
-
-  .format-badge[data-format="json"] {
-    color: var(--md-primary);
-    border-color: var(--md-primary);
-  }
-
-  .format-badge[data-format="xml"] {
-    color: var(--md-warning);
-    border-color: var(--md-warning);
-  }
-
-  .format-badge[data-format="binary"] {
-    color: var(--md-warning);
-    border-color: var(--md-warning);
-  }
-
-  .btn {
-    min-height: 2rem;
-    padding: 0.375rem 1rem;
-    font-size: var(--md-type-label-md);
-  }
-
-
-
-  .value-block {
-    background: color-mix(in srgb, var(--md-surface-container) 60%, transparent);
-    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
-    border-radius: var(--md-shape-md);
-    padding: 1.25rem;
-    overflow: auto;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    line-height: 1.6;
-    color: var(--md-on-surface);
-    white-space: pre-wrap;
-    word-break: break-all;
-    box-shadow: var(--md-elev-1);
-  }
-
   /* Syntax Highlighting Themes */
   :global(.hl-key) { color: #9cdcfe; }
   :global(.hl-string) { color: #ce9178; }

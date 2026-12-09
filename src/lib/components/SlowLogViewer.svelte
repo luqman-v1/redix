@@ -137,7 +137,7 @@
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
-    background: var(--md-surface-container-lowest);
+    background: transparent;
     color: var(--md-on-surface);
   }
 

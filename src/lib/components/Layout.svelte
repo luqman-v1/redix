@@ -28,7 +28,7 @@
     <Panel initialSize={320} minSize={240} maxSize={500} direction="horizontal">
       {@render sidebar()}
     </Panel>
-    <div style:flex="1" style:overflow="hidden" style:min-width="0" style:min-height="0" style:display="flex" style:flex-direction="column">
+    <div class="grid-bg" style:flex="1" style:overflow="hidden" style:min-width="0" style:min-height="0" style:display="flex" style:flex-direction="column">
       {@render main()}
     </div>
   </div>

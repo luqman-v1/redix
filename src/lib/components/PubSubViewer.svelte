@@ -119,7 +119,7 @@
     min-height: 0;
     padding: 1.25rem 1.5rem;
     gap: 1rem;
-    background: var(--md-surface-container-lowest);
+    background: transparent;
     color: var(--md-on-surface);
   }
 

@@ -53,14 +53,14 @@
   });
 </script>
 
-<div class="viewer">
+<div class="viewer vw">
   {#if loading}
     <div class="state-msg">Loading...</div>
   {:else if error}
     <div class="error">{error}</div>
   {:else}
-    <div class="toolbar">
-      <span class="count">{entries.length} entries</span>
+    <div class="vw-toolbar">
+      <span class="vw-count">{entries.length} {entries.length === 1 ? "entry" : "entries"}</span>
     </div>
 
     {#if entries.length === 0}
@@ -68,13 +68,14 @@
     {:else}
       <div class="entry-list">
         {#each entries as entry (entry.id)}
-          <div class="entry">
-            <button class="entry-header" onclick={() => toggleExpand(entry.id)}>
-              <span class="expand-icon">{expanded.has(entry.id) ? "▼" : "▶"}</span>
+          {@const open = expanded.has(entry.id)}
+          <div class="entry" class:open>
+            <button class="entry-header" onclick={() => toggleExpand(entry.id)} aria-expanded={open}>
+              <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
               <code class="entry-id">{entry.id}</code>
-              <span class="field-count">{entry.fields.length} fields</span>
+              <span class="field-count">{entry.fields.length} {entry.fields.length === 1 ? "field" : "fields"}</span>
             </button>
-            {#if expanded.has(entry.id)}
+            {#if open}
               <table class="field-table">
                 <tbody>
                   {#each entry.fields as [field, value] (field)}
@@ -94,81 +95,61 @@
 </div>
 
 <style>
-  .viewer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 0;
-    padding: 0.375rem 0.625rem;
-  }
-
-  .state-msg {
-    color: var(--md-on-surface-variant);
-    font-size: 0.75rem;
-    text-align: center;
-    padding: 1rem 0;
-  }
-
-  .error {
-    color: var(--md-error);
-    font-size: 0.75rem;
-    padding: 0.25rem 0;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-  }
-
-  .count {
-    color: var(--md-on-surface-variant);
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
   .entry-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0.5rem;
     overflow-y: auto;
-    flex: 1;
+    flex: 0 1 auto;
     min-height: 0;
   }
 
   .entry {
-    background: var(--md-surface-container-high);
-    border-radius: var(--md-shape-sm);
+    background: var(--md-surface-container-low);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: var(--md-shape-md);
     overflow: hidden;
   }
 
   .entry-header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
     width: 100%;
-    padding: 0.375rem 0.625rem;
+    min-height: 3rem;
+    padding: 0.625rem 1.25rem;
     border: none;
+    border-radius: 0;
     background: none;
     color: var(--md-on-surface);
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: var(--md-type-body-md);
     text-align: left;
   }
 
   .entry-header:hover {
-    background: var(--md-surface-container);
+    background: color-mix(in srgb, var(--md-on-surface) 6%, transparent);
   }
 
-  .expand-icon {
-    font-size: 0.625rem;
-    color: var(--md-on-surface-variant);
+  .entry-header:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: -2px;
+  }
+
+  .chevron {
     flex-shrink: 0;
+    color: var(--md-on-surface-variant);
+    transition: transform var(--md-motion-standard);
+  }
+
+  .entry.open .chevron {
+    transform: rotate(90deg);
   }
 
   .entry-id {
-    font-family: monospace;
-    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--md-type-body-md);
+    font-weight: 500;
     color: var(--md-primary);
     flex: 1;
     min-width: 0;
@@ -178,7 +159,7 @@
 
   .field-count {
     color: var(--md-on-surface-variant);
-    font-size: 0.6875rem;
+    font-size: var(--md-type-body-sm);
     white-space: nowrap;
   }
 
@@ -186,28 +167,33 @@
     width: 100%;
     border-collapse: collapse;
     border-top: 1px solid var(--md-outline-variant);
-    font-size: 0.75rem;
+    font-size: var(--md-type-body-md);
   }
 
   .field-table td {
-    padding: 0.25rem 0.5rem;
+    padding: 0.625rem 1.25rem;
     border-bottom: 1px solid var(--md-outline-variant);
     vertical-align: top;
   }
 
+  .field-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
   .field-table tbody tr:hover {
-    background: var(--md-surface-container);
+    background: color-mix(in srgb, var(--md-on-surface) 6%, transparent);
   }
 
   .field-table code {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--md-type-body-md);
     word-break: break-all;
+    white-space: pre-wrap;
   }
 
   .col-field {
     width: 30%;
-    min-width: 80px;
+    min-width: 140px;
     color: var(--md-on-surface-variant);
   }
 </style>

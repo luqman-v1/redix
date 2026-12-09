@@ -2,6 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { toasts } from "$lib/stores/toasts";
   import SyntaxValue from "./SyntaxValue.svelte";
+  import CsvActions from "./CsvActions.svelte";
   import { exportCsv, importCsv } from "$lib/utils/csv";
 
   interface Props {
@@ -85,60 +86,55 @@
   });
 </script>
 
-<div class="viewer">
+<div class="viewer vw">
   {#if loading}
     <div class="state-msg">Loading...</div>
   {:else if error}
     <div class="error">{error}</div>
   {:else}
-    <div class="toolbar">
-      <input
-        class="push-input"
-        type="text"
-        bind:value={pushValue}
-        placeholder="New item value..."
-        onkeydown={(e) => e.key === "Enter" && pushItem("right")}
-      />
-      <button class="btn" onclick={() => pushItem("left")} disabled={pushing || !pushValue.trim()}>
+    <div class="vw-toolbar">
+      <div class="vw-field">
+        <input
+          class="vw-input"
+          type="text"
+          bind:value={pushValue}
+          placeholder="New item value..."
+          aria-label="New item value"
+          onkeydown={(e) => e.key === "Enter" && pushItem("right")}
+        />
+      </div>
+      <button class="btn btn-secondary" onclick={() => pushItem("left")} disabled={pushing || !pushValue.trim()}>
         Push Head
       </button>
-      <button class="btn" onclick={() => pushItem("right")} disabled={pushing || !pushValue.trim()}>
+      <button class="btn btn-primary" onclick={() => pushItem("right")} disabled={pushing || !pushValue.trim()}>
         Push Tail
       </button>
-      <button 
-        class="btn btn-secondary" 
-        style="margin-left: auto;"
-        onclick={handleImportCsv}
-        title="Import from CSV"
-      >
-        &#128194; Import CSV
-      </button>
-      <button 
-        class="btn btn-secondary" 
-        onclick={() => exportCsv(`${key.split(':').pop()}_list`, ['Index', 'Value'], items.map((item, i) => [String(i), item]))}
-        title="Export to CSV"
-      >
-        &#128190; Export CSV
-      </button>
-      <span class="count">{items.length} items</span>
+      <span class="vw-count">{items.length} {items.length === 1 ? "item" : "items"}</span>
+
+      <div class="vw-actions">
+        <CsvActions
+          onimport={handleImportCsv}
+          onexport={() => exportCsv(`${key.split(':').pop()}_list`, ['Index', 'Value'], items.map((item, i) => [String(i), item]))}
+        />
+      </div>
     </div>
 
     {#if items.length === 0}
       <div class="state-msg">List is empty</div>
     {:else}
-      <div class="table-wrap">
-        <table class="data-table">
+      <div class="vw-table-wrap">
+        <table class="data-table vw-table">
           <thead>
             <tr>
-              <th class="col-index">Index</th>
-              <th class="col-value">Value</th>
+              <th class="vw-col-index">Index</th>
+              <th>Value</th>
             </tr>
           </thead>
           <tbody>
             {#each items as item, i (i)}
               <tr>
-                <td class="col-index"><code>{i}</code></td>
-                <td class="col-value"><SyntaxValue value={item} /></td>
+                <td class="vw-col-index"><code>{i}</code></td>
+                <td><div class="vw-cell-value"><SyntaxValue value={item} /></div></td>
               </tr>
             {/each}
           </tbody>
@@ -147,116 +143,3 @@
     {/if}
   {/if}
 </div>
-
-<style>
-  .viewer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 0;
-    padding: 0.375rem 0.625rem;
-  }
-
-  .state-msg {
-    color: var(--md-on-surface-variant);
-    font-size: 0.75rem;
-    text-align: center;
-    padding: 1rem 0;
-  }
-
-  .error {
-    color: var(--md-error);
-    font-size: 0.75rem;
-    padding: 0.25rem 0;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-  }
-
-  .push-input {
-    flex: 1;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--md-outline-variant);
-    border-radius: var(--md-shape-sm);
-    background: var(--md-surface-container-highest);
-    color: var(--md-on-surface);
-    font-size: 0.75rem;
-    outline: none;
-  }
-
-  .push-input:focus {
-    border-color: var(--md-primary);
-  }
-
-  .btn {
-    min-height: 2rem;
-    padding: 0.375rem 1rem;
-    font-size: var(--md-type-label-md);
-  }
-
-
-
-  .count {
-    color: var(--md-on-surface-variant);
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .table-wrap {
-    overflow: auto;
-    flex: 1;
-    min-height: 0;
-    background: color-mix(in srgb, var(--md-surface-container) 30%, transparent);
-    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
-    border-radius: var(--md-shape-md);
-    box-shadow: var(--md-elev-1);
-  }
-
-  .data-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.75rem;
-  }
-
-  .data-table th {
-    text-align: left;
-    padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--md-outline-variant);
-    color: var(--md-on-surface-variant);
-    font-weight: 600;
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    position: sticky;
-    top: 0;
-    background: var(--md-surface-container);
-  }
-
-  .data-table td {
-    padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--md-outline-variant);
-    vertical-align: top;
-  }
-
-  .data-table tbody tr {
-    transition: background-color 0.15s;
-  }
-
-  .data-table tbody tr:hover {
-    background-color: var(--md-surface-container);
-  }
-
-  .data-table code {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    word-break: break-all;
-  }
-
-  .col-index {
-    width: 60px;
-    text-align: right;
-  }
-</style>

@@ -151,7 +151,7 @@
     color: var(--md-on-surface);
     overflow-y: auto;
     height: 100%;
-    background: var(--md-surface-container-lowest);
+    background: transparent;
   }
 
   .header {

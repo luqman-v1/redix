@@ -38,36 +38,36 @@
   });
 </script>
 
-<div class="viewer">
+<div class="viewer vw">
   {#if loading}
     <div class="state-msg">Loading...</div>
   {:else if error}
     <div class="error">{error}</div>
   {:else}
-    <div class="toolbar">
-      <span class="count">{members.length} members</span>
+    <div class="vw-toolbar">
+      <span class="vw-count">{members.length} {members.length === 1 ? "member" : "members"}</span>
     </div>
 
     {#if members.length === 0}
       <div class="state-msg">No geo members found</div>
     {:else}
-      <div class="table-wrap">
-        <table class="data-table">
+      <div class="vw-table-wrap">
+        <table class="data-table vw-table">
           <thead>
             <tr>
               <th>Member</th>
-              <th>Longitude</th>
-              <th>Latitude</th>
-              <th>Score</th>
+              <th class="vw-col-num">Longitude</th>
+              <th class="vw-col-num">Latitude</th>
+              <th class="vw-col-num">Score</th>
             </tr>
           </thead>
           <tbody>
             {#each members as m (m.member)}
               <tr>
                 <td><code>{m.member}</code></td>
-                <td class="col-num">{m.longitude.toFixed(6)}</td>
-                <td class="col-num">{m.latitude.toFixed(6)}</td>
-                <td class="col-num">{m.score.toFixed(2)}</td>
+                <td class="vw-col-num">{m.longitude.toFixed(6)}</td>
+                <td class="vw-col-num">{m.latitude.toFixed(6)}</td>
+                <td class="vw-col-num">{m.score.toFixed(2)}</td>
               </tr>
             {/each}
           </tbody>
@@ -76,83 +76,3 @@
     {/if}
   {/if}
 </div>
-
-<style>
-  .viewer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 0;
-    padding: 0.75rem;
-  }
-
-  .state-msg {
-    color: var(--md-on-surface-variant);
-    font-size: 0.75rem;
-    text-align: center;
-    padding: 1rem 0;
-  }
-
-  .error {
-    color: var(--md-error);
-    font-size: 0.75rem;
-    padding: 0.25rem 0;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-  }
-
-  .count {
-    color: var(--md-on-surface-variant);
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .table-wrap {
-    overflow: auto;
-    flex: 1;
-    min-height: 0;
-  }
-
-  .data-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.75rem;
-  }
-
-  .data-table th {
-    text-align: left;
-    padding: 0.375rem 0.5rem;
-    border-bottom: 1px solid var(--md-outline-variant);
-    color: var(--md-on-surface-variant);
-    font-weight: 600;
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    position: sticky;
-    top: 0;
-    background: var(--md-surface-container);
-  }
-
-  .data-table td {
-    padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--md-outline-variant);
-    vertical-align: top;
-  }
-
-  .data-table code {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    word-break: break-all;
-  }
-
-  .col-num {
-    text-align: right;
-    font-family: monospace;
-    font-size: 0.75rem;
-    width: 110px;
-  }
-</style>

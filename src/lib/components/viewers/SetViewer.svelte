@@ -2,6 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { toasts } from "$lib/stores/toasts";
   import SyntaxValue from "./SyntaxValue.svelte";
+  import CsvActions from "./CsvActions.svelte";
   import { exportCsv, importCsv } from "$lib/utils/csv";
 
   interface Props {
@@ -105,182 +106,87 @@
   });
 </script>
 
-<div class="viewer">
+<div class="viewer vw">
   {#if loading}
     <div class="state-msg">Loading...</div>
   {:else if error}
     <div class="error">{error}</div>
   {:else}
-    <div class="toolbar">
-      <input
-        class="filter-input"
-        type="text"
-        bind:value={filter}
-        placeholder="Filter members..."
-      />
-      <button 
-        class="btn btn-secondary" 
-        style="margin-left: auto;"
-        onclick={handleImportCsv}
-        title="Import from CSV"
-      >
-        &#128194; Import CSV
-      </button>
-      <button 
-        class="btn btn-secondary" 
-        onclick={() => exportCsv(`${key.split(':').pop()}_set`, ['Member'], filtered.map(m => [m]))}
-        title="Export to CSV"
-      >
-        &#128190; Export CSV
-      </button>
-      <span class="count">{filtered.length} / {members.length}</span>
+    <div class="vw-toolbar">
+      <label class="vw-field with-icon">
+        <svg class="vw-field-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+        <input
+          class="vw-input"
+          type="text"
+          bind:value={filter}
+          placeholder="Filter members..."
+          aria-label="Filter members"
+        />
+      </label>
+      <span class="vw-count">
+        {#if filter}
+          {filtered.length} of {members.length}
+        {:else}
+          {members.length} {members.length === 1 ? "member" : "members"}
+        {/if}
+      </span>
+
+      <div class="vw-actions">
+        <CsvActions
+          onimport={handleImportCsv}
+          onexport={() => exportCsv(`${key.split(':').pop()}_set`, ['Member'], filtered.map(m => [m]))}
+        />
+      </div>
     </div>
 
-    <div class="add-row">
-      <input
-        class="add-input"
-        type="text"
-        bind:value={newMember}
-        placeholder="New member..."
-        onkeydown={(e) => e.key === "Enter" && addMember()}
-      />
+    <div class="vw-toolbar">
+      <div class="vw-field">
+        <input
+          class="vw-input"
+          type="text"
+          bind:value={newMember}
+          placeholder="New member..."
+          aria-label="New member"
+          onkeydown={(e) => e.key === "Enter" && addMember()}
+        />
+      </div>
       <button class="btn btn-primary" onclick={addMember} disabled={mutating || !newMember.trim()}>
-        Add
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Add Member
       </button>
     </div>
 
     {#if filtered.length === 0}
       <div class="state-msg">No members found</div>
     {:else}
-      <ul class="member-list">
-        {#each filtered as member (member)}
-          <li class="member-item">
-            <span class="member-value"><SyntaxValue value={member} /></span>
-            <button
-              class="btn btn-danger"
-              onclick={() => removeMember(member)}
-              disabled={mutating}
-              title="Remove member"
-            >
-              x
-            </button>
-          </li>
-        {/each}
-      </ul>
+      <div class="vw-table-wrap">
+        <table class="data-table vw-table">
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th class="vw-col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each filtered as member (member)}
+              <tr>
+                <td><div class="vw-cell-value"><SyntaxValue value={member} /></div></td>
+                <td class="vw-col-actions">
+                  <div class="vw-row-actions">
+                    <button
+                      class="icon-btn danger"
+                      onclick={() => removeMember(member)}
+                      disabled={mutating}
+                      title="Remove member"
+                      aria-label="Remove member {member}"
+                    ><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+                  </div>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {/if}
   {/if}
 </div>
-
-<style>
-  .viewer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 0;
-    padding: 0.75rem;
-  }
-
-  .state-msg {
-    color: var(--md-on-surface-variant);
-    font-size: 0.8125rem;
-    text-align: center;
-    padding: 1rem 0;
-  }
-
-  .error {
-    color: var(--md-error);
-    font-size: 0.8125rem;
-    padding: 0.25rem 0;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .filter-input {
-    flex: 1;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--md-outline-variant);
-    border-radius: var(--md-shape-sm);
-    background: var(--md-surface-container-highest);
-    color: var(--md-on-surface);
-    font-size: 0.8125rem;
-    outline: none;
-  }
-
-  .filter-input:focus {
-    border-color: var(--md-primary);
-  }
-
-  .count {
-    color: var(--md-on-surface-variant);
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .add-row {
-    display: flex;
-    gap: 0.375rem;
-  }
-
-  .add-input {
-    flex: 1;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--md-outline-variant);
-    border-radius: var(--md-shape-sm);
-    background: var(--md-surface-container-highest);
-    color: var(--md-on-surface);
-    font-size: 0.8125rem;
-    outline: none;
-  }
-
-  .add-input:focus {
-    border-color: var(--md-primary);
-  }
-
-  .btn {
-    min-height: 2rem;
-    padding: 0.375rem 1rem;
-    font-size: var(--md-type-label-md);
-  }
-
-
-
-
-
-  .member-list {
-    list-style: none;
-    margin: 0;
-    padding: 0.5rem;
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    background: color-mix(in srgb, var(--md-surface-container) 30%, transparent);
-    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
-    border-radius: var(--md-shape-md);
-    box-shadow: var(--md-elev-1);
-  }
-
-  .member-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.25rem 0.5rem;
-    background: var(--md-surface-container-high);
-    border-radius: var(--md-shape-xs);
-  }
-
-  .member-value {
-    font-family: monospace;
-    font-size: 0.8125rem;
-    word-break: break-all;
-    flex: 1;
-    min-width: 0;
-  }
-</style>

@@ -7,6 +7,7 @@
   import Layout from "$lib/components/Layout.svelte";
   import ToastContainer from "$lib/components/ToastContainer.svelte";
   import ThemeToggle from "$lib/components/ThemeToggle.svelte";
+  import McpIndicator from "$lib/components/McpIndicator.svelte";
   import ConnectionList from "$lib/components/ConnectionList.svelte";
   import KeyTree from "$lib/components/KeyTree.svelte";
   import Console from "$lib/components/Console.svelte";
@@ -280,6 +281,7 @@
         {/if}
       </div>
       <ThemeToggle />
+      <McpIndicator />
     </div>
     {#if active}
       <div class="sidebar-actions">
@@ -696,7 +698,7 @@
     align-items: center;
     justify-content: center;
     height: 100%;
-    background: var(--md-surface-container-lowest);
+    background: transparent;
     color: var(--md-on-surface-variant);
   }
 
@@ -835,16 +837,16 @@
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.375rem 0.625rem;
-    min-height: 2rem;
+    padding: 0.5rem 0.75rem 0.5rem 1rem;
+    min-height: 2.5rem;
     border-right: 1px solid var(--md-outline-variant);
     cursor: pointer;
-    font-size: var(--md-type-body-sm);
+    font-size: var(--md-type-body-md);
     font-weight: 500;
     color: var(--md-on-surface-variant);
     background: transparent;
     min-width: 0;
-    max-width: 160px;
+    max-width: 220px;
     border-radius: 0;
     transition: background-color var(--md-motion-standard), color var(--md-motion-standard);
   }
@@ -928,7 +930,7 @@
     justify-content: space-between;
     gap: 0.5rem;
     flex-wrap: wrap;
-    padding: 0.375rem 1rem;
+    padding: 0.75rem 1.25rem;
     border-bottom: 1px solid var(--md-outline-variant);
     background: var(--md-surface-container-low);
   }
@@ -936,7 +938,7 @@
   .key-breadcrumb-wrap {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.625rem;
     min-width: 0;
   }
 
@@ -944,12 +946,13 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    font-size: var(--md-type-body-sm);
+    font-size: var(--md-type-body-md);
     font-family: var(--font-mono);
     color: var(--md-on-surface);
     background: var(--md-surface-container-highest);
-    padding: 0.25rem 0.625rem;
+    padding: 0.375rem 0.875rem;
     border-radius: var(--md-shape-full);
+    overflow-wrap: anywhere;
   }
 
   .breadcrumb-part {
@@ -958,19 +961,19 @@
 
   .breadcrumb-sep {
     color: var(--md-on-surface-variant);
-    margin: 0 0.125rem;
+    margin: 0 0.25rem;
   }
 
   .key-meta {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: 0.5rem;
     flex-shrink: 0;
   }
 
   .key-type-badge {
     font-size: var(--md-type-label-md);
-    padding: 0.1875rem 0.5625rem;
+    padding: 0.3125rem 0.75rem;
     border-radius: var(--md-shape-sm);
     background: var(--md-primary-container);
     color: var(--md-on-primary-container);
@@ -980,7 +983,7 @@
 
   .key-ttl-badge {
     font-size: var(--md-type-label-md);
-    padding: 0.1875rem 0.5625rem;
+    padding: 0.3125rem 0.75rem;
     border-radius: var(--md-shape-sm);
     background: transparent;
     border: 1px solid var(--md-outline);
@@ -1032,9 +1035,9 @@
   .key-actions {
     display: flex;
     align-items: center;
-    gap: 0.125rem;
-    margin-left: 0.375rem;
-    padding-left: 0.375rem;
+    gap: 0.25rem;
+    margin-left: 0.5rem;
+    padding-left: 0.625rem;
     border-left: 1px solid var(--md-outline-variant);
   }
 
@@ -1044,8 +1047,8 @@
     color: var(--md-on-surface-variant);
     font-size: 1rem;
     cursor: pointer;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2rem;
+    height: 2rem;
     padding: 0;
     border-radius: var(--md-shape-full);
     display: flex;

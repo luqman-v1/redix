@@ -3,6 +3,7 @@
   import EditModal from "../EditModal.svelte";
   import PromptModal from "../PromptModal.svelte";
   import SyntaxValue from "./SyntaxValue.svelte";
+  import CsvActions from "./CsvActions.svelte";
   import { toasts } from "$lib/stores/toasts";
   import { exportCsv, importCsv } from "$lib/utils/csv";
 
@@ -118,60 +119,67 @@
   });
 </script>
 
-<div class="viewer">
+<div class="viewer vw">
   {#if loading}
     <div class="state-msg">Loading...</div>
   {:else if error}
     <div class="error">{error}</div>
   {:else}
-    <div class="toolbar">
-      <button class="btn btn-primary" onclick={() => addingField = true}>+ Add Field</button>
-      <input
-        class="filter-input"
-        type="text"
-        bind:value={filter}
-        placeholder="Filter fields..."
-      />
-      <button 
-        class="btn btn-secondary" 
-        style="margin-left: auto;"
-        onclick={handleImportCsv}
-        title="Import from CSV"
-      >
-        &#128194; Import CSV
-      </button>
-      <button 
-        class="btn btn-secondary" 
-        onclick={() => exportCsv(`${key.split(':').pop()}_hash`, ['Field', 'Value'], filtered)}
-        title="Export to CSV"
-      >
-        &#128190; Export CSV
-      </button>
-      <span class="count">{filtered.length} / {entries.length} fields</span>
+    <div class="vw-toolbar">
+      <label class="vw-field with-icon">
+        <svg class="vw-field-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+        <input
+          class="vw-input"
+          type="text"
+          bind:value={filter}
+          placeholder="Filter fields..."
+          aria-label="Filter fields"
+        />
+      </label>
+      <span class="vw-count">
+        {#if filter}
+          {filtered.length} of {entries.length}
+        {:else}
+          {entries.length} {entries.length === 1 ? "field" : "fields"}
+        {/if}
+      </span>
+
+      <div class="vw-actions">
+        <CsvActions
+          onimport={handleImportCsv}
+          onexport={() => exportCsv(`${key.split(':').pop()}_hash`, ['Field', 'Value'], filtered)}
+        />
+        <button class="btn btn-primary" onclick={() => addingField = true}>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          Add Field
+        </button>
+      </div>
     </div>
 
     {#if filtered.length === 0}
       <div class="state-msg">No fields found</div>
     {:else}
-      <div class="table-wrap">
-        <table class="data-table">
+      <div class="vw-table-wrap">
+        <table class="data-table vw-table">
           <thead>
             <tr>
-              <th class="col-field">Field</th>
-              <th class="col-value">Value</th>
-              <th class="col-actions"></th>
+              <th class="vw-col-field">Field</th>
+              <th>Value</th>
+              <th class="vw-col-actions"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             {#each filtered as [field, value] (field)}
               <tr>
-                <td class="col-field"><code>{field}</code></td>
-                <td class="col-value">
-                  <div class="val-content"><SyntaxValue {value} /></div>
+                <td class="vw-col-field"><code>{field}</code></td>
+                <td>
+                  <div class="vw-cell-value"><SyntaxValue {value} /></div>
                 </td>
-                <td class="col-actions">
-                  <button class="icon-btn" onclick={() => { editingField = field; editingValue = value; }} title="Edit"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
-                  <button class="icon-btn danger" onclick={() => handleDeleteField(field)} title="Delete"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+                <td class="vw-col-actions">
+                  <div class="vw-row-actions">
+                    <button class="icon-btn" onclick={() => { editingField = field; editingValue = value; }} title="Edit field" aria-label="Edit field {field}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
+                    <button class="icon-btn danger" onclick={() => handleDeleteField(field)} title="Delete field" aria-label="Delete field {field}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+                  </div>
                 </td>
               </tr>
             {/each}
@@ -200,134 +208,3 @@
     {/if}
   {/if}
 </div>
-
-<style>
-  .viewer {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-height: 0;
-    padding: 0.375rem 0.625rem;
-  }
-
-  .state-msg {
-    color: var(--md-on-surface-variant);
-    font-size: 0.75rem;
-    text-align: center;
-    padding: 1rem 0;
-  }
-
-  .error {
-    color: var(--md-error);
-    font-size: 0.75rem;
-    padding: 0.25rem 0;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .filter-input {
-    flex: 1;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--md-outline-variant);
-    border-radius: var(--md-shape-sm);
-    background: var(--md-surface-container-highest);
-    color: var(--md-on-surface);
-    font-size: 0.75rem;
-    outline: none;
-  }
-
-  .filter-input:focus {
-    border-color: var(--md-primary);
-  }
-
-  .count {
-    color: var(--md-on-surface-variant);
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .table-wrap {
-    overflow: auto;
-    flex: 1;
-    min-height: 0;
-    background: color-mix(in srgb, var(--md-surface-container) 30%, transparent);
-    border: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
-    border-radius: var(--md-shape-md);
-    box-shadow: var(--md-elev-1);
-  }
-
-  .data-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.75rem;
-  }
-
-  .data-table th {
-    text-align: left;
-    padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--md-outline-variant);
-    color: var(--md-on-surface-variant);
-    font-weight: 600;
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    position: sticky;
-    top: 0;
-    background: var(--md-surface-container);
-  }
-
-  .data-table td {
-    padding: 0.375rem 0.625rem;
-    border-bottom: 1px solid var(--md-outline-variant);
-    vertical-align: top;
-  }
-
-  .data-table tbody tr {
-    transition: background-color 0.15s;
-  }
-
-  .data-table tbody tr:hover {
-    background-color: var(--md-surface-container);
-  }
-
-  .data-table code {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    word-break: break-all;
-  }
-
-  .col-field {
-    width: 30%;
-    min-width: 120px;
-  }
-
-  .col-actions {
-    width: 80px;
-    text-align: right;
-  }
-
-  .val-content {
-    max-height: 100px;
-    overflow-y: auto;
-  }
-
-  .btn {
-    min-height: 2rem;
-    padding: 0.375rem 1rem;
-    font-size: var(--md-type-label-md);
-  }
-
-
-
-  .icon-btn {
-    width: 2rem;
-    height: 2rem;
-  }
-
-
-
-</style>

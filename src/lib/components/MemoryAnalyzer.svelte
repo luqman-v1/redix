@@ -166,7 +166,7 @@
     flex-direction: column;
     gap: 1.25rem;
     overflow-y: auto;
-    background: var(--md-surface-container-lowest);
+    background: transparent;
     color: var(--md-on-surface);
   }
 
