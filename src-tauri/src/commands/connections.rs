@@ -94,11 +94,13 @@ pub async fn connect_to_server(
         );
         e
     })?;
+    let started = std::time::Instant::now();
     let mut client = create_client(config);
     client.connect().await.map_err(|e| {
         error!("[connect_to_server] connect failed: {}", e);
         format!("Connect failed: {e}")
     })?;
+    crate::redis::report_phase("total", started);
     insert_client(&manager, &connection_id, client).await;
     info!("[connect_to_server] connected to {}", connection_id);
     Ok(())

@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use async_trait::async_trait;
 use redis::cluster_async::ClusterConnection;
 use redis::{FromRedisValue, Value};
@@ -109,74 +111,81 @@ impl ClusterClient {
         .await?;
         self.probe_seed(&effective).await
     }
+
+    fn build_cluster_client(
+        &self,
+        effective: &ConnectionConfig,
+    ) -> Result<redis::cluster::ClusterClient, String> {
+        let mut builder = redis::cluster::ClusterClientBuilder::new(self.build_urls()).retries(5);
+        if effective.readonly {
+            builder = builder.read_from_replicas();
+        }
+        if let Some(mode) = tls_mode(effective) {
+            // `.certs()` alone forces `TlsMode::Secure` in the crate, which
+            // silently overrides `skip_verify` (the `#insecure` fragment is
+            // only consulted when no explicit mode is set). Set the mode
+            // from config first so insecure survives, then attach certs.
+            // With `tls-rustls-insecure` enabled, insecure also disables
+            // SNI, so SSH-tunnelled entrypoints keep working.
+            builder = builder.tls(mode);
+            let certs = build_tls_certificates(effective)?;
+            builder = builder.certs(certs);
+        }
+        builder
+            .connection_timeout(std::time::Duration::from_secs(effective.timeout.max(1)))
+            .build()
+            .map_err(|e| format!("cluster client creation failed: {}", e))
+    }
 }
 
 #[async_trait]
 impl RedisClient for ClusterClient {
     async fn connect(&mut self) -> Result<(), String> {
+        // Cluster nodes are connected lazily by the patched redis crate, so
+        // its per-phase timings arrive through this hook while connecting
+        // and again on first use of a node.
+        redis::cluster_async::set_timing_hook(super::report_connect_phase);
         // Only the entrypoint goes through SSH. Other cluster nodes are
         // addressed by the addresses the cluster reports back, which a
         // single local forward cannot cover.
+        let started = Instant::now();
         let (tunnel, effective) = crate::redis::ssh_tunnel::open_tunnel_for(
             &self.config,
             &self.config.host.clone(),
             self.config.port,
         )
         .await?;
+        if tunnel.is_some() {
+            super::report_phase("ssh_tunnel", started);
+        }
         self.tunnel = tunnel;
         self.effective_config = Some(effective.clone());
         {
             let mut fb = self.fallback_conn.lock().await;
             *fb = None;
         }
-        // Probe and cluster connect both open fresh connections to the
-        // seed. Running them sequentially paid two TLS handshakes and two
-        // CLUSTER SLOTS round trips before the UI became usable. Run them
-        // concurrently: the probe still surfaces the real seed error (the
-        // cluster crate hides it behind a bare IoError) and populates the
-        // INFO/DBSIZE fallback, while the cluster connection proceeds in
-        // parallel. If the cluster connect fails, report the probe error
-        // when it also failed, since it names the actual cause.
-        let cluster_fut = async {
-            let urls = self.build_urls();
-            let mut builder = redis::cluster::ClusterClientBuilder::new(urls).retries(5);
-            if effective.readonly {
-                builder = builder.read_from_replicas();
+        let started = Instant::now();
+        let client = self.build_cluster_client(&effective)?;
+        super::report_phase("cluster.client_build", started);
+
+        let started = Instant::now();
+        let cluster_result = client.get_async_connection().await;
+        super::report_phase("cluster.connect", started);
+        match cluster_result {
+            Ok(conn) => {
+                self.conn = Some(conn);
+                Ok(())
             }
-            if let Some(mode) = tls_mode(&effective) {
-                // `.certs()` alone forces `TlsMode::Secure` in the crate, which
-                // silently overrides `skip_verify` (the `#insecure` fragment is
-                // only consulted when no explicit mode is set). Set the mode
-                // from config first so insecure survives, then attach certs.
-                // With `tls-rustls-insecure` enabled, insecure also disables
-                // SNI, so SSH-tunnelled entrypoints keep working.
-                builder = builder.tls(mode);
-                let certs = build_tls_certificates(&effective)?;
-                builder = builder.certs(certs);
-            }
-            builder = builder
-                .connection_timeout(std::time::Duration::from_secs(effective.timeout.max(1)));
-            let client = builder
-                .build()
-                .map_err(|e| format!("cluster client creation failed: {}", e))?;
-            client
-                .get_async_connection()
-                .await
-                .map_err(|e| format!("cluster connection failed: {}", e))
-        };
-        let (probe_result, cluster_result) = tokio::join!(self.probe_seed(&effective), cluster_fut);
-        let conn = match cluster_result {
-            Ok(conn) => conn,
             Err(cluster_err) => {
-                if let Err(probe_err) = &probe_result {
-                    return Err(probe_err.clone());
-                }
-                return Err(cluster_err);
+                // The cluster crate maps every seed failure to a bare
+                // `IoError`, so probe the seed on this failure path only to
+                // name the real cause (DNS, handshake, auth). The success
+                // path skips it: the INFO/DBSIZE fallback connection is
+                // opened on first use instead.
+                self.probe_seed(&effective).await?;
+                Err(format!("cluster connection failed: {}", cluster_err))
             }
-        };
-        probe_result?;
-        self.conn = Some(conn);
-        Ok(())
+        }
     }
 
     async fn disconnect(&mut self) -> Result<(), String> {
@@ -216,6 +225,7 @@ impl RedisClient for ClusterClient {
         if upper_cmd == "INFO" || upper_cmd == "DBSIZE" {
             let mut fb_guard = self.fallback_conn.lock().await;
             if fb_guard.is_none() {
+                let started = Instant::now();
                 let urls = self.build_urls();
                 // Must match the cluster connection above: `Client::open`
                 // on a rediss URL still wraps TLS, but without certs a
@@ -245,6 +255,7 @@ impl RedisClient for ClusterClient {
                         .map_err(|err| format!("fallback conn failed: {}", err))?;
                     *fb_guard = Some(fb_conn);
                 }
+                super::report_phase("cluster.fallback_connect", started);
             }
             let mut fb = fb_guard.as_ref().unwrap().clone();
             drop(fb_guard);

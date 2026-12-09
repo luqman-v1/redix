@@ -42,6 +42,17 @@ pub fn emit_command_log(cmd: &str, duration_ms: u64) {
     }
 }
 
+/// Reports how long one connect phase took, to the log and to the Command
+/// Log panel, so the slow step of a connect is visible without a profiler.
+pub fn report_connect_phase(label: &str, duration_ms: u64) {
+    log::info!("[connect] {} {}ms", label, duration_ms);
+    emit_command_log(&format!("CONNECT {}", label), duration_ms);
+}
+
+pub fn report_phase(label: &str, started: std::time::Instant) {
+    report_connect_phase(label, started.elapsed().as_millis() as u64);
+}
+
 pub fn ensure_writable(readonly: bool, cmd: &str) -> Result<(), String> {
     if readonly {
         let upper = cmd.to_ascii_uppercase();

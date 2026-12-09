@@ -73,7 +73,7 @@ use std::{
     pin::Pin,
     sync::{Arc, Mutex},
     task::{self, Poll},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 mod request;
@@ -98,6 +98,24 @@ use rand::{seq::IteratorRandom, thread_rng};
 use request::{CmdArg, PendingRequest, Request, RequestState, Retry};
 use routing::{route_for_pipeline, InternalRoutingInfo, InternalSingleNodeRouting};
 use tokio::sync::{mpsc, oneshot, RwLock};
+
+/// Receives `(phase label, elapsed milliseconds)` for the slow steps of
+/// cluster connection setup (seed connect, CLUSTER SLOTS, per-node connect),
+/// so an application can show which step dominates connect latency.
+pub type TimingHook = fn(&str, u64);
+
+static TIMING_HOOK: std::sync::OnceLock<TimingHook> = std::sync::OnceLock::new();
+
+/// Installs the process-wide timing hook. Only the first call takes effect.
+pub fn set_timing_hook(hook: TimingHook) {
+    let _ = TIMING_HOOK.set(hook);
+}
+
+fn report_timing(label: &str, started: Instant) {
+    if let Some(hook) = TIMING_HOOK.get() {
+        hook(label, started.elapsed().as_millis() as u64);
+    }
+}
 
 /// This represents an async Redis Cluster connection.
 ///
@@ -203,6 +221,7 @@ where
 
 type ConnectionFuture<C> = future::Shared<BoxFuture<'static, C>>;
 type ConnectionMap<C> = HashMap<String, ConnectionFuture<C>>;
+type ConnectingFuture<C> = future::Shared<BoxFuture<'static, Result<C, (ErrorKind, String)>>>;
 
 /// This is the internal representation of an async Redis Cluster connection. It stores the
 /// underlying connections maintained for each node in the cluster, as well
@@ -212,6 +231,8 @@ struct InnerCore<C> {
     cluster_params: ClusterParams,
     pending_requests: Mutex<Vec<PendingRequest<C>>>,
     initial_nodes: Vec<ConnectionInfo>,
+    /// Lazy node connects currently in flight, keyed by node address.
+    connecting: Mutex<HashMap<String, ConnectingFuture<C>>>,
 }
 
 type Core<C> = Arc<InnerCore<C>>;
@@ -292,6 +313,7 @@ where
             cluster_params,
             pending_requests: Mutex::new(Vec::new()),
             initial_nodes: initial_nodes.to_vec(),
+            connecting: Mutex::new(HashMap::new()),
         });
         let connection = ClusterConnInner {
             inner,
@@ -312,7 +334,9 @@ where
                 let params = params.clone();
                 async move {
                     let addr = info.addr.to_string();
+                    let started = Instant::now();
                     let result = connect_and_check(&addr, params).await;
+                    report_timing(&format!("cluster.seed_connect {addr}"), started);
                     match result {
                         Ok(conn) => Some((addr, async { conn }.boxed().shared())),
                         Err(e) => {
@@ -416,6 +440,7 @@ where
         let mut result = Ok(());
         for (addr, conn) in connections.iter_mut() {
             let mut conn = conn.clone().await;
+            let started = Instant::now();
             let value = match conn
                 .req_packed_command(&slot_cmd())
                 .await
@@ -427,6 +452,7 @@ where
                     continue;
                 }
             };
+            report_timing(&format!("cluster.slots {addr}"), started);
             match parse_slots(
                 value,
                 inner.cluster_params.tls,
@@ -447,35 +473,25 @@ where
         nodes.sort_unstable();
         nodes.dedup();
 
-        // Connect to every node in the rebuilt slot map concurrently.
-        // `connections` here is the local snapshot taken at function
-        // entry; each addr's existing future is moved into its own
-        // connect task and results land in a fresh local map. The
-        // CLUSTER SLOTS discovery above stays sequential on purpose:
-        // it stops at the first success and writes the shared slot map.
-        let nodes_owned: Vec<String> = nodes.into_iter().cloned().collect();
-        let params = inner.cluster_params.clone();
-        let futures: Vec<_> = nodes_owned
-            .into_iter()
-            .map(|addr| {
-                let existing_conn = connections.remove(&addr);
-                let params = params.clone();
-                async move {
-                    let conn =
-                        Self::get_or_create_conn(&addr, existing_conn, &params).await;
-                    (addr, conn)
-                }
-            })
-            .collect();
-        let results = future::join_all(futures).await;
-        let mut connected: ConnectionMap<C> =
-            HashMap::with_capacity(results.len());
-        for (addr, conn) in results {
-            if let Ok(conn) = conn {
-                connected.insert(addr, async { conn }.boxed().shared());
+        // Do not connect to the rest of the cluster here. Every node in the
+        // slot map without a connection is connected on first use by
+        // `get_connection` (single-node routes) or `connect_missing_nodes`
+        // (fan-out routes), so connect latency no longer scales with node
+        // count x TLS handshake. Connections that survive from before are
+        // kept for nodes that are still in the map.
+        let mut kept: ConnectionMap<C> = HashMap::with_capacity(nodes.len());
+        for addr in nodes {
+            if let Some(conn) = connections.get(addr) {
+                kept.insert(addr.clone(), conn.clone());
             }
         }
-        write_guard.0 = connected;
+        // The seed can be reachable under a name CLUSTER SLOTS never reports
+        // (load balancer, CNAME). Keep what we have so random routing and
+        // the first request still have a connection.
+        if kept.is_empty() {
+            kept = connections;
+        }
+        write_guard.0 = kept;
 
         Ok(())
     }
@@ -586,12 +602,50 @@ where
         }
     }
 
+    /// Nodes are connected lazily, but a fan-out request silently skips
+    /// nodes without a connection. Connect the targeted ones first, in
+    /// parallel, so the command still reaches every node it is meant for.
+    async fn connect_missing_nodes(core: &Core<C>, routing: &MultipleNodeRoutingInfo) {
+        let missing: Vec<String> = {
+            let guard = core.conn_lock.read().await;
+            let addrs: Vec<&str> = match routing {
+                MultipleNodeRoutingInfo::AllNodes => {
+                    guard.1.addresses_for_all_nodes().into_iter().collect()
+                }
+                MultipleNodeRoutingInfo::AllMasters => {
+                    guard.1.addresses_for_all_primaries().into_iter().collect()
+                }
+                MultipleNodeRoutingInfo::MultiSlot(routes) => {
+                    guard.1.addresses_for_multi_slot(routes).flatten().collect()
+                }
+            };
+            let mut missing: Vec<String> = addrs
+                .into_iter()
+                .filter(|addr| !guard.0.contains_key(*addr))
+                .map(str::to_string)
+                .collect();
+            missing.sort_unstable();
+            missing.dedup();
+            missing
+        };
+        if missing.is_empty() {
+            return;
+        }
+        future::join_all(
+            missing
+                .into_iter()
+                .map(|addr| connect_check_and_add(core.clone(), addr)),
+        )
+        .await;
+    }
+
     async fn execute_on_multiple_nodes<'a>(
         cmd: &'a Arc<Cmd>,
         routing: &'a MultipleNodeRoutingInfo,
         core: Core<C>,
         response_policy: Option<ResponsePolicy>,
     ) -> OperationResult {
+        Self::connect_missing_nodes(&core, routing).await;
         let read_guard = core.conn_lock.read().await;
         if read_guard.0.is_empty() {
             return OperationResult::Err((
@@ -1138,22 +1192,56 @@ impl Connect for MultiplexedConnection {
     }
 }
 
+/// Connects to `addr` and records the connection, with at most one connect
+/// in flight per address. Nodes are connected lazily, so a burst of
+/// requests for the same unconnected node (a page of per-key TTL calls, for
+/// example) would otherwise each open its own TLS connection.
 async fn connect_check_and_add<C>(core: Core<C>, addr: String) -> RedisResult<C>
 where
-    C: ConnectionLike + Connect + Send + Clone + 'static,
+    C: ConnectionLike + Connect + Send + Sync + Clone + 'static,
 {
-    match connect_and_check::<C>(&addr, core.cluster_params.clone()).await {
-        Ok(conn) => {
-            let conn_clone = conn.clone();
-            core.conn_lock
-                .write()
-                .await
-                .0
-                .insert(addr, async { conn_clone }.boxed().shared());
-            Ok(conn)
-        }
-        Err(err) => Err(err),
-    }
+    let in_flight = {
+        let mut connecting = core.connecting.lock().unwrap();
+        connecting
+            .entry(addr.clone())
+            .or_insert_with(|| {
+                let core = core.clone();
+                let addr = addr.clone();
+                async move {
+                    // A connect for this address may have finished after the
+                    // caller looked the node up and before it got here.
+                    let known = core.conn_lock.read().await.0.get(&addr).cloned();
+                    let result = match known {
+                        Some(conn) => Ok(conn.await),
+                        None => {
+                            let started = Instant::now();
+                            let connected =
+                                connect_and_check::<C>(&addr, core.cluster_params.clone()).await;
+                            report_timing(&format!("cluster.node_connect {addr}"), started);
+                            match connected {
+                                Ok(conn) => {
+                                    let conn_clone = conn.clone();
+                                    core.conn_lock.write().await.0.insert(
+                                        addr.clone(),
+                                        async { conn_clone }.boxed().shared(),
+                                    );
+                                    Ok(conn)
+                                }
+                                Err(err) => Err((err.kind(), err.to_string())),
+                            }
+                        }
+                    };
+                    core.connecting.lock().unwrap().remove(&addr);
+                    result
+                }
+                .boxed()
+                .shared()
+            })
+            .clone()
+    };
+    in_flight
+        .await
+        .map_err(|(kind, detail)| RedisError::from((kind, "Node connection failed", detail)))
 }
 
 async fn connect_and_check<C>(node: &str, params: ClusterParams) -> RedisResult<C>
