@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Nothing yet.
 
+## [0.4.0] - 2026-12-09
+
+MCP access for AI agents, faster cluster connects, a reworked key tree and
+consistent value viewers.
+
+### Added
+
+- **MCP server.** `redix mcp` serves the saved connections over stdio to
+  agents such as Claude Code, Cursor, Codex and omp. Operations are limited
+  with `--allow` (default: all), connections keep their read-only flag, and
+  credentials are never sent to the agent. An indicator in the sidebar shows
+  connected agents and switches MCP on or off.
+- **Connect timings.** Each connect phase (SSH tunnel, seed connect,
+  `CLUSTER SLOTS`, node connect) is written to the Command Log as a
+  `CONNECT ...` line with its duration.
+- **Key tree.** Search streams results as they arrive and can be stopped
+  with Stop or Esc. Load All stops at 50,000 keys and asks first on
+  databases above 100,000 keys.
+- **New Key dialog** with type tabs and Enter/Escape handling.
+- **Grid background** on the workspace pane in both themes.
+
+### Changed
+
+- **Cluster connect.** Only the seed and `CLUSTER SLOTS` are awaited. Other
+  nodes connect on first use, once per node, and commands sent to every
+  node connect the missing ones first. The seed probe runs only after a
+  failed connect, to name the cause.
+- **Value viewers.** String, Hash, List, Set, Sorted Set, Stream, Geo,
+  HyperLogLog and Bitmap share one layout, with scrolling inside the viewer.
+
 ## [0.3.0] - 2026-09-26
 
 Performance work on the Redis path, a UI bug that made the app unusable
