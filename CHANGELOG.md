@@ -9,6 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Nothing yet.
 
+## [0.5.0] - 2026-12-22
+
+Lighter load on the Redis server: no per-key `TTL` on scan, paged value
+viewers and bounded string reads.
+
+### Changed
+
+- **Lighter first connect.** Scanning keys no longer runs one `TTL` per key.
+  TTL badges are fetched in batches of up to 100 for the keys that scroll
+  into view, so connecting to a large database sends a handful of `TTL`
+  commands instead of about a thousand.
+- **Dashboard polls `INFO` every 30 seconds** instead of every 5.
+- **Key tree scans in smaller steps.** `SCAN` uses `COUNT 200` with a 50 ms
+  pause between rounds instead of back-to-back `COUNT 1000` rounds. The
+  Memory Analyzer uses the same `COUNT` and pause, and also pauses between
+  its `MEMORY USAGE` batches.
+- **Hash, set, list, sorted set and geo viewers load in pages** (`HSCAN` and
+  `SSCAN` with `COUNT 200`, `LRANGE` and `ZRANGE` 500 at a time) with a
+  "Load more" button, instead of `HGETALL`, `SMEMBERS` and `LRANGE 0 -1` on
+  the whole key. The filter, column sort and CSV export cover the loaded
+  part only.
+- **String and bitmap viewers read at most 1 MiB** (64 KiB for bitmaps) with
+  `STRLEN` and `GETRANGE`. A truncated string shows its real size and cannot
+  be edited.
+- **MCP `scan_keys` leaves TTLs out** unless `include_ttl` is true, and `count`
+  is capped at 1000 instead of 5000.
+
 ## [0.4.0] - 2026-12-09
 
 MCP access for AI agents, faster cluster connects, a reworked key tree and
