@@ -15,10 +15,11 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
   let rawValue = $state("");
+  let size = $state(0);
+  let truncated = $state(false);
   let formatted = $state("");
   let format = $state<string>("text");
   let highlighted = $derived(highlightSyntax(formatted, format));
-  let size = $derived(new TextEncoder().encode(rawValue).length);
   let editing = $state(false);
   let editValue = $state("");
   let saving = $state(false);
@@ -27,7 +28,13 @@
     loading = true;
     error = null;
     try {
-      rawValue = await invoke<string>("get_string_value", { connectionId, key });
+      const res = await invoke<{ value: string; size: number; truncated: boolean }>(
+        "get_string_value",
+        { connectionId, key },
+      );
+      rawValue = res.value;
+      size = res.size;
+      truncated = res.truncated;
       const result = beautify(rawValue);
       formatted = result.formatted;
       format = result.format;
@@ -44,6 +51,7 @@
     try {
       await invoke("set_string_value", { connectionId, key, value: newValue });
       rawValue = newValue;
+      size = new TextEncoder().encode(newValue).length;
       const result = beautify(newValue);
       formatted = result.formatted;
       format = result.format;
@@ -67,7 +75,7 @@
   async function copyValue() {
     try {
       await navigator.clipboard.writeText(rawValue);
-      toasts.add("Value copied to clipboard", "success");
+      toasts.add(truncated ? "Shown part of the value copied" : "Value copied to clipboard", "success");
     } catch (e) {
       toasts.add("Failed to copy value", "error");
     }
@@ -96,7 +104,7 @@
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
           Copy
         </button>
-        {#if !editing}
+        {#if !editing && !truncated}
           <button class="btn btn-primary" onclick={startEdit}>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
             Edit
@@ -112,6 +120,13 @@
         onSave={save}
         onCancel={cancelEdit}
       />
+    {/if}
+
+    {#if truncated}
+      <p class="vw-note">
+        Showing the first {rawValue.length.toLocaleString()} characters of {size.toLocaleString()} bytes.
+        Editing is disabled because saving would overwrite the full value with this part.
+      </p>
     {/if}
 
     <pre class="vw-block"><code>{@html highlighted}</code></pre>

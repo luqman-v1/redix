@@ -14,7 +14,13 @@
 
   let loading = $state(true);
   let error = $state<string | null>(null);
+  type SetPage = { cursor: number; members: string[]; total: number };
+
   let members = $state<string[]>([]);
+  let cursor = $state(0);
+  let total = $state(0);
+  let loadingMore = $state(false);
+  let loadId = 0;
   let filter = $state("");
   let newMember = $state("");
   let mutating = $state(false);
@@ -25,15 +31,40 @@
       : members
   );
 
+  // Reads one SSCAN page at a time; a big set is never pulled in one command.
   async function load() {
+    const id = ++loadId;
     loading = true;
     error = null;
     try {
-      members = await invoke<string[]>("get_set_members", { connectionId, key });
+      const page = await invoke<SetPage>("get_set_page", { connectionId, key, cursor: 0 });
+      if (id !== loadId) return;
+      members = page.members;
+      cursor = page.cursor;
+      total = page.total;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (id === loadId) error = e instanceof Error ? e.message : String(e);
     } finally {
-      loading = false;
+      if (id === loadId) loading = false;
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || cursor === 0) return;
+    const id = loadId;
+    loadingMore = true;
+    try {
+      const page = await invoke<SetPage>("get_set_page", { connectionId, key, cursor });
+      if (id !== loadId) return;
+      // SSCAN may repeat a member across pages.
+      const seen = new Set(members);
+      members = [...members, ...page.members.filter((m) => !seen.has(m))];
+      cursor = page.cursor;
+      total = page.total;
+    } catch (e) {
+      toasts.add(String(e), "error");
+    } finally {
+      loadingMore = false;
     }
   }
 
@@ -125,7 +156,9 @@
       </label>
       <span class="vw-count">
         {#if filter}
-          {filtered.length} of {members.length}
+          {filtered.length} of {members.length} loaded
+        {:else if cursor !== 0}
+          {members.length.toLocaleString()} of {total.toLocaleString()} members
         {:else}
           {members.length} {members.length === 1 ? "member" : "members"}
         {/if}
@@ -135,6 +168,7 @@
         <CsvActions
           onimport={handleImportCsv}
           onexport={() => exportCsv(`${key.split(':').pop()}_set`, ['Member'], filtered.map(m => [m]))}
+          exportTitle={cursor !== 0 ? `Exports only the ${members.length.toLocaleString()} loaded members` : "Export to CSV"}
         />
       </div>
     </div>
@@ -186,6 +220,17 @@
             {/each}
           </tbody>
         </table>
+      </div>
+    {/if}
+
+    {#if cursor !== 0}
+      <div class="vw-more">
+        <button class="btn btn-secondary" onclick={loadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading..." : "Load more members"}
+        </button>
+        {#if filter}
+          <span class="vw-note">The filter only searches the loaded members.</span>
+        {/if}
       </div>
     {/if}
   {/if}

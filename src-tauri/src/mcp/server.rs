@@ -36,8 +36,11 @@ struct ScanParams {
     pattern: Option<String>,
     /// Cursor from a previous page; 0 starts a full scan.
     cursor: Option<u64>,
-    /// Keys to ask for per round; capped at 5000.
+    /// Keys to ask for per round; capped at 1000.
     count: Option<u64>,
+    /// Also return each key's TTL. Costs one TTL command per key, so leave it
+    /// off unless the TTL is needed; `get_key` returns the TTL of one key.
+    include_ttl: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -125,7 +128,9 @@ impl McpServer {
         }
     }
 
-    #[tool(description = "Scan keys by glob pattern. Returns a cursor; pass it back to continue.")]
+    #[tool(
+        description = "Scan keys by glob pattern. Returns a cursor; pass it back to continue. TTLs are omitted unless include_ttl is true."
+    )]
     async fn scan_keys(&self, Parameters(params): Parameters<ScanParams>) -> CallToolResult {
         if let Some(denied) = self.denied(Operation::ScanKeys) {
             return denied;
@@ -137,6 +142,7 @@ impl McpServer {
                 params.pattern.as_deref(),
                 params.cursor.unwrap_or(0),
                 params.count,
+                params.include_ttl.unwrap_or(false),
             )
             .await
         {

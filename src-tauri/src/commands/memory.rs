@@ -24,7 +24,11 @@ pub async fn analyze_memory(
     manager: State<'_, ConnectionManager>,
 ) -> Result<MemoryAnalysisResult, String> {
     const MAX_SAMPLE_SIZE: usize = 50_000;
-    const SCAN_COUNT: u64 = 1000;
+    const SCAN_COUNT: u64 = 200;
+    // Same pacing as the key tree: a long scan reaches the server as a trickle.
+    const SCAN_ROUND_DELAY: std::time::Duration = std::time::Duration::from_millis(50);
+    // Each chunk is a 400-command pipeline, so pause between chunks as well.
+    const CHUNK_DELAY: std::time::Duration = std::time::Duration::from_millis(50);
     const CHUNK_SIZE: usize = 200;
     let sample_size = sample_size.clamp(1, MAX_SAMPLE_SIZE);
     let client = {
@@ -48,6 +52,7 @@ pub async fn analyze_memory(
         if cursor == 0 || scanned_keys.len() >= sample_size {
             break;
         }
+        tokio::time::sleep(SCAN_ROUND_DELAY).await;
     }
 
     if scanned_keys.len() > sample_size {
@@ -57,7 +62,10 @@ pub async fn analyze_memory(
     let mut results = Vec::with_capacity(scanned_keys.len());
 
     // Process in chunks to avoid overwhelming the connection
-    for chunk in scanned_keys.chunks(CHUNK_SIZE) {
+    for (i, chunk) in scanned_keys.chunks(CHUNK_SIZE).enumerate() {
+        if i > 0 {
+            tokio::time::sleep(CHUNK_DELAY).await;
+        }
         let mut cmds = Vec::with_capacity(chunk.len() * 2);
         for key in chunk {
             cmds.push(("MEMORY".to_string(), vec!["USAGE".to_string(), key.clone()]));

@@ -15,7 +15,7 @@ use crate::redis::client::{create_client, RedisClient};
 use crate::redis::types::RedisValue;
 
 const DEFAULT_SCAN_COUNT: u64 = 200;
-const MAX_SCAN_COUNT: u64 = 5_000;
+const MAX_SCAN_COUNT: u64 = 1_000;
 const DEFAULT_VALUE_LIMIT: i64 = 100;
 const MAX_VALUE_LIMIT: i64 = 1_000;
 
@@ -36,7 +36,8 @@ pub struct ConnectionSummary {
 #[derive(Debug, Serialize)]
 pub struct KeyEntry {
     pub key: String,
-    pub ttl: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -115,16 +116,23 @@ impl Session {
         pattern: Option<&str>,
         cursor: u64,
         count: Option<u64>,
+        include_ttl: bool,
     ) -> Result<KeysPage, String> {
         let client = self.client(connection_id).await?;
         let count = clamp(count, DEFAULT_SCAN_COUNT, 1, MAX_SCAN_COUNT);
         let (next_cursor, keys) = client.scan_keys(cursor, count, pattern).await?;
-        let ttls = ttls_for_keys(&client, &keys).await;
-        let entries = keys
-            .into_iter()
-            .zip(ttls)
-            .map(|(key, ttl)| KeyEntry { key, ttl })
-            .collect::<Vec<_>>();
+        // One TTL per key reaches the server, so agents ask for it explicitly.
+        let entries = if include_ttl {
+            let ttls = ttls_for_keys(&client, &keys).await;
+            keys.into_iter()
+                .zip(ttls)
+                .map(|(key, ttl)| KeyEntry { key, ttl: Some(ttl) })
+                .collect::<Vec<_>>()
+        } else {
+            keys.into_iter()
+                .map(|key| KeyEntry { key, ttl: None })
+                .collect::<Vec<_>>()
+        };
         Ok(KeysPage {
             cursor: next_cursor,
             count: entries.len(),

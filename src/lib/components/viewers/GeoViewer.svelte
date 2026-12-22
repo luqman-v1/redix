@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import { toasts } from "$lib/stores/toasts";
 
   interface GeoMember {
     member: string;
@@ -17,17 +18,43 @@
 
   let loading = $state(true);
   let error = $state<string | null>(null);
+  type GeoPage = { members: GeoMember[]; total: number };
+
   let members = $state<GeoMember[]>([]);
+  let total = $state(0);
+  let loadingMore = $state(false);
+  let loadId = 0;
 
   async function load() {
+    const id = ++loadId;
     loading = true;
     error = null;
     try {
-      members = await invoke<GeoMember[]>("get_geo_members", { connectionId, key });
+      const page = await invoke<GeoPage>("get_geo_page", { connectionId, key, start: 0 });
+      if (id !== loadId) return;
+      members = page.members;
+      total = page.total;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (id === loadId) error = e instanceof Error ? e.message : String(e);
     } finally {
-      loading = false;
+      if (id === loadId) loading = false;
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || members.length >= total) return;
+    const id = loadId;
+    loadingMore = true;
+    try {
+      const page = await invoke<GeoPage>("get_geo_page", { connectionId, key, start: members.length });
+      if (id !== loadId) return;
+      const seen = new Set(members.map((m) => m.member));
+      members = [...members, ...page.members.filter((m) => !seen.has(m.member))];
+      total = page.total;
+    } catch (e) {
+      toasts.add(String(e), "error");
+    } finally {
+      loadingMore = false;
     }
   }
 
@@ -45,7 +72,13 @@
     <div class="error">{error}</div>
   {:else}
     <div class="vw-toolbar">
-      <span class="vw-count">{members.length} {members.length === 1 ? "member" : "members"}</span>
+      <span class="vw-count">
+        {#if members.length < total}
+          {members.length.toLocaleString()} of {total.toLocaleString()} members
+        {:else}
+          {members.length} {members.length === 1 ? "member" : "members"}
+        {/if}
+      </span>
     </div>
 
     {#if members.length === 0}
@@ -72,6 +105,14 @@
             {/each}
           </tbody>
         </table>
+      </div>
+    {/if}
+
+    {#if members.length < total}
+      <div class="vw-more">
+        <button class="btn btn-secondary" onclick={loadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading..." : "Load more members"}
+        </button>
       </div>
     {/if}
   {/if}

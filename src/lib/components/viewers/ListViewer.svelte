@@ -14,19 +14,45 @@
 
   let loading = $state(true);
   let error = $state<string | null>(null);
+  type ListPage = { items: string[]; total: number };
+
   let items = $state<string[]>([]);
+  let total = $state(0);
+  let loadingMore = $state(false);
+  let loadId = 0;
   let pushValue = $state("");
   let pushing = $state(false);
 
+  // Reads one LRANGE page at a time; a long list is never pulled in one command.
   async function load() {
+    const id = ++loadId;
     loading = true;
     error = null;
     try {
-      items = await invoke<string[]>("get_list_range", { connectionId, key, start: 0, stop: -1 });
+      const page = await invoke<ListPage>("get_list_page", { connectionId, key, start: 0 });
+      if (id !== loadId) return;
+      items = page.items;
+      total = page.total;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (id === loadId) error = e instanceof Error ? e.message : String(e);
     } finally {
-      loading = false;
+      if (id === loadId) loading = false;
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || items.length >= total) return;
+    const id = loadId;
+    loadingMore = true;
+    try {
+      const page = await invoke<ListPage>("get_list_page", { connectionId, key, start: items.length });
+      if (id !== loadId) return;
+      items = [...items, ...page.items];
+      total = page.total;
+    } catch (e) {
+      toasts.add(String(e), "error");
+    } finally {
+      loadingMore = false;
     }
   }
 
@@ -109,12 +135,19 @@
       <button class="btn btn-primary" onclick={() => pushItem("right")} disabled={pushing || !pushValue.trim()}>
         Push Tail
       </button>
-      <span class="vw-count">{items.length} {items.length === 1 ? "item" : "items"}</span>
+      <span class="vw-count">
+        {#if items.length < total}
+          {items.length.toLocaleString()} of {total.toLocaleString()} items
+        {:else}
+          {items.length} {items.length === 1 ? "item" : "items"}
+        {/if}
+      </span>
 
       <div class="vw-actions">
         <CsvActions
           onimport={handleImportCsv}
           onexport={() => exportCsv(`${key.split(':').pop()}_list`, ['Index', 'Value'], items.map((item, i) => [String(i), item]))}
+          exportTitle={items.length < total ? `Exports only the ${items.length.toLocaleString()} loaded items` : "Export to CSV"}
         />
       </div>
     </div>
@@ -139,6 +172,14 @@
             {/each}
           </tbody>
         </table>
+      </div>
+    {/if}
+
+    {#if items.length < total}
+      <div class="vw-more">
+        <button class="btn btn-secondary" onclick={loadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading..." : "Load more items"}
+        </button>
       </div>
     {/if}
   {/if}

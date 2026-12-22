@@ -4,6 +4,8 @@ pub mod history;
 pub mod keys;
 pub mod mcp;
 pub mod memory;
+pub mod paging;
 pub mod pubsub;
 pub mod slowlog;
+pub mod value_pages;
 pub mod values;

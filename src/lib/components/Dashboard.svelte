@@ -8,6 +8,8 @@
   let info = $state<Record<string, string> | null>(null);
   let error = $state<string | null>(null);
   let loading = $state(true);
+  const INFO_POLL_MS = 30_000;
+
   let timer: ReturnType<typeof setInterval>;
 
   async function loadInfo() {
@@ -28,10 +30,11 @@
 
   onMount(() => {
     loadInfo();
-    // Skip INFO polling when the tab is hidden: saves 12 INFO/min per idle connection.
+    // Skip INFO polling when the tab is hidden. 30s keeps the load on shared
+    // servers at 2 INFO/min per open dashboard instead of 12.
     timer = setInterval(() => {
       if (!document.hidden) loadInfo();
-    }, 5000);
+    }, INFO_POLL_MS);
   });
 
   function formatBytes(bytesStr: string | undefined) {

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { untrack, onMount } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
   import { buildTree } from "$lib/utils/tree-builder";
-  import type { TreeNode, KeyInfo } from "$lib/utils/tree-builder";
+  import type { TreeNode } from "$lib/utils/tree-builder";
   import TreeNodeComponent from "./TreeNode.svelte";
 
   interface Props {
@@ -15,7 +16,12 @@
   let { connectionId, separator, refreshTrigger = 0, onselect }: Props = $props();
 
   const PAGE_SIZE = 500;
-  const MAX_SCAN_PAGES = 20;
+  // SCAN COUNT is per command; a smaller one keeps each command cheap, so a
+  // sparse pattern needs more rounds to cover the same ground.
+  const SCAN_COUNT = 200;
+  const MAX_SCAN_PAGES = 50;
+  // Pause between rounds so a long scan reaches the server as a trickle, not a burst.
+  const SCAN_ROUND_DELAY_MS = 50;
   const MAX_KEYS = 10000;
   // The tree is not virtualized, so "Load All" stops here instead of letting
   // a huge database freeze the sidebar.
@@ -24,7 +30,11 @@
   const CONFIRM_LOAD_ALL_ABOVE = 100000;
   const HISTORY_KEY = "redix_search_history";
 
-  type ScanPage = { cursor: number; keys: KeyInfo[] };
+  // Visible leaves are collected for this long, then their TTLs go out as one pipeline.
+  const TTL_BATCH_DELAY_MS = 100;
+  const TTL_BATCH_MAX = 100;
+
+  type ScanPage = { cursor: number; keys: string[] };
 
   let pattern = $state("*");
   let loading = $state(false);
@@ -42,7 +52,7 @@
 
   // Plain collections: a scan adds thousands of keys per round, and deep
   // reactivity on every one of them would cost more than rendering them.
-  let scannedKeys: KeyInfo[] = [];
+  let scannedKeys: string[] = [];
   let seenKeys = new Set<string>();
   let knownRoots = new Set<string>();
   // Resuming a scan must keep using the pattern that produced its cursor,
@@ -95,6 +105,50 @@
   let isMounted = false;
   let nowTick = $state(0);
 
+  // SCAN returns names only. A TTL is fetched once a leaf scrolls into view
+  // and cached until the next reset.
+  const ttls = new SvelteMap<string, number>();
+  const ttlRequested = new Set<string>();
+  const ttlQueue = new Set<string>();
+  let ttlTimer: number | undefined;
+  let ttlEpoch = 0;
+
+  function requestTtl(key: string) {
+    if (ttlRequested.has(key)) return;
+    ttlRequested.add(key);
+    ttlQueue.add(key);
+    ttlTimer ??= window.setTimeout(flushTtls, TTL_BATCH_DELAY_MS);
+  }
+
+  async function flushTtls() {
+    ttlTimer = undefined;
+    const epoch = ttlEpoch;
+    const batch = [...ttlQueue].slice(0, TTL_BATCH_MAX);
+    for (const key of batch) ttlQueue.delete(key);
+    if (ttlQueue.size > 0) ttlTimer = window.setTimeout(flushTtls, TTL_BATCH_DELAY_MS);
+    if (batch.length === 0) return;
+
+    let values: number[];
+    try {
+      values = await invoke<number[]>("get_keys_ttl", { connectionId, keys: batch });
+    } catch {
+      // -1 hides the badge; the keys stay marked as requested so a failing
+      // server is not hit again on every scroll.
+      values = [];
+    }
+    if (epoch !== ttlEpoch || !isMounted) return;
+    batch.forEach((key, i) => ttls.set(key, values[i] ?? -1));
+  }
+
+  function resetTtls() {
+    ttlEpoch++;
+    clearTimeout(ttlTimer);
+    ttlTimer = undefined;
+    ttlQueue.clear();
+    ttlRequested.clear();
+    ttls.clear();
+  }
+
   onMount(() => {
     isMounted = true;
     loadSearchHistory();
@@ -103,6 +157,7 @@
     return () => {
       isMounted = false;
       clearInterval(interval);
+      clearTimeout(ttlTimer);
       document.removeEventListener("keydown", handleKeydown);
     };
   });
@@ -224,6 +279,7 @@
     keyCount = 0;
     currentCursor = 0;
     lastRender = 0;
+    resetTtls();
     activePattern = pattern;
     if (pattern) saveSearchHistory(pattern);
   }
@@ -240,7 +296,10 @@
     });
     if (id !== scanId || !isMounted) return;
     currentCursor = 0;
-    if (meta.type !== "none") addKeys([{ key: activePattern, ttl: meta.ttl }]);
+    if (meta.type === "none") return;
+    addKeys([activePattern]);
+    ttlRequested.add(activePattern);
+    ttls.set(activePattern, meta.ttl);
   }
 
   // Each SCAN round lands in the tree as it arrives, so results appear while
@@ -250,10 +309,15 @@
     const startCount = scannedKeys.length;
     let rounds = 0;
     do {
+      if (rounds > 0) {
+        await new Promise((resolve) => setTimeout(resolve, SCAN_ROUND_DELAY_MS));
+        if (id !== scanId || !isMounted) return;
+        if (stopping) break;
+      }
       const page = await invoke<ScanPage>("scan_keys", {
         connectionId,
         cursor: currentCursor,
-        count: 1000,
+        count: SCAN_COUNT,
         pattern: activePattern,
       });
       if (id !== scanId || !isMounted) return;
@@ -269,11 +333,11 @@
     );
   }
 
-  function addKeys(batch: KeyInfo[]) {
-    for (const item of batch) {
-      if (seenKeys.has(item.key)) continue;
-      seenKeys.add(item.key);
-      scannedKeys.push(item);
+  function addKeys(batch: string[]) {
+    for (const key of batch) {
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      scannedKeys.push(key);
     }
   }
 
@@ -345,7 +409,16 @@
     {#if tree.length > 0}
       <div class="tree-list">
         {#each tree as node (node.path)}
-          <TreeNodeComponent {node} depth={0} {onselect} {expandedPaths} ontoggle={toggleNode} now={nowTick} />
+          <TreeNodeComponent
+            {node}
+            depth={0}
+            {onselect}
+            {expandedPaths}
+            ontoggle={toggleNode}
+            now={nowTick}
+            {ttls}
+            onvisible={requestTtl}
+          />
         {/each}
       </div>
     {:else if !loading && !error}

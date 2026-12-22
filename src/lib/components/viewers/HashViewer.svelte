@@ -16,8 +16,14 @@
 
   let loading = $state(true);
   let error = $state<string | null>(null);
+  type HashPage = { cursor: number; entries: [string, string][]; total: number };
+
   let entries = $state<[string, string][]>([]);
+  let cursor = $state(0);
+  let total = $state(0);
+  let loadingMore = $state(false);
   let filter = $state("");
+  let loadId = 0;
 
   let filtered = $derived(
     filter
@@ -29,15 +35,40 @@
       : entries
   );
 
+  // Reads one HSCAN page at a time; a big hash is never pulled in one command.
   async function load() {
+    const id = ++loadId;
     loading = true;
     error = null;
     try {
-      entries = await invoke<[string, string][]>("get_hash_all", { connectionId, key });
+      const page = await invoke<HashPage>("get_hash_page", { connectionId, key, cursor: 0 });
+      if (id !== loadId) return;
+      entries = page.entries;
+      cursor = page.cursor;
+      total = page.total;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (id === loadId) error = e instanceof Error ? e.message : String(e);
     } finally {
-      loading = false;
+      if (id === loadId) loading = false;
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || cursor === 0) return;
+    const id = loadId;
+    loadingMore = true;
+    try {
+      const page = await invoke<HashPage>("get_hash_page", { connectionId, key, cursor });
+      if (id !== loadId) return;
+      // HSCAN may repeat a field across pages.
+      const seen = new Set(entries.map(([field]) => field));
+      entries = [...entries, ...page.entries.filter(([field]) => !seen.has(field))];
+      cursor = page.cursor;
+      total = page.total;
+    } catch (e) {
+      toasts.add(String(e), "error");
+    } finally {
+      loadingMore = false;
     }
   }
 
@@ -138,7 +169,9 @@
       </label>
       <span class="vw-count">
         {#if filter}
-          {filtered.length} of {entries.length}
+          {filtered.length} of {entries.length} loaded
+        {:else if cursor !== 0}
+          {entries.length.toLocaleString()} of {total.toLocaleString()} fields
         {:else}
           {entries.length} {entries.length === 1 ? "field" : "fields"}
         {/if}
@@ -148,6 +181,7 @@
         <CsvActions
           onimport={handleImportCsv}
           onexport={() => exportCsv(`${key.split(':').pop()}_hash`, ['Field', 'Value'], filtered)}
+          exportTitle={cursor !== 0 ? `Exports only the ${entries.length.toLocaleString()} loaded fields` : "Export to CSV"}
         />
         <button class="btn btn-primary" onclick={() => addingField = true}>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -185,6 +219,17 @@
             {/each}
           </tbody>
         </table>
+      </div>
+    {/if}
+
+    {#if cursor !== 0}
+      <div class="vw-more">
+        <button class="btn btn-secondary" onclick={loadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading..." : "Load more fields"}
+        </button>
+        {#if filter}
+          <span class="vw-note">The filter only searches the loaded fields.</span>
+        {/if}
       </div>
     {/if}
 

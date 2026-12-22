@@ -14,7 +14,12 @@
 
   let loading = $state(true);
   let error = $state<string | null>(null);
+  type SortedSetPage = { entries: [string, number][]; total: number };
+
   let entries = $state<[string, number][]>([]);
+  let total = $state(0);
+  let loadingMore = $state(false);
+  let loadId = 0;
   let sortField = $state<"member" | "score">("score");
   let sortAsc = $state(true);
 
@@ -37,21 +42,43 @@
     }
   }
 
+  // Pages follow the set's own order (lowest score first); the column sort
+  // below only reorders what is already loaded.
   async function load() {
+    const id = ++loadId;
     loading = true;
     error = null;
     try {
-      const raw = await invoke<[string, number][]>("get_sorted_set_range", {
+      const page = await invoke<SortedSetPage>("get_sorted_set_page", { connectionId, key, start: 0 });
+      if (id !== loadId) return;
+      entries = page.entries;
+      total = page.total;
+    } catch (e) {
+      if (id === loadId) error = e instanceof Error ? e.message : String(e);
+    } finally {
+      if (id === loadId) loading = false;
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore || entries.length >= total) return;
+    const id = loadId;
+    loadingMore = true;
+    try {
+      const page = await invoke<SortedSetPage>("get_sorted_set_page", {
         connectionId,
         key,
-        start: 0,
-        stop: -1,
+        start: entries.length,
       });
-      entries = raw;
+      if (id !== loadId) return;
+      // A write between pages can shift ranks and repeat a member.
+      const seen = new Set(entries.map(([member]) => member));
+      entries = [...entries, ...page.entries.filter(([member]) => !seen.has(member))];
+      total = page.total;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      toasts.add(String(e), "error");
     } finally {
-      loading = false;
+      loadingMore = false;
     }
   }
 
@@ -111,12 +138,19 @@
     <div class="error">{error}</div>
   {:else}
     <div class="vw-toolbar">
-      <span class="vw-count">{entries.length} {entries.length === 1 ? "member" : "members"}</span>
+      <span class="vw-count">
+        {#if entries.length < total}
+          {entries.length.toLocaleString()} of {total.toLocaleString()} members
+        {:else}
+          {entries.length} {entries.length === 1 ? "member" : "members"}
+        {/if}
+      </span>
 
       <div class="vw-actions">
         <CsvActions
           onimport={handleImportCsv}
           onexport={() => exportCsv(`${key.split(':').pop()}_zset`, ['Score', 'Member'], sorted.map(row => [String(row[1]), row[0]]))}
+          exportTitle={entries.length < total ? `Exports only the ${entries.length.toLocaleString()} loaded members` : "Export to CSV"}
         />
       </div>
     </div>
@@ -145,6 +179,15 @@
             {/each}
           </tbody>
         </table>
+      </div>
+    {/if}
+
+    {#if entries.length < total}
+      <div class="vw-more">
+        <button class="btn btn-secondary" onclick={loadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading..." : "Load more members"}
+        </button>
+        <span class="vw-note">Sorting only reorders the loaded members.</span>
       </div>
     {/if}
   {/if}

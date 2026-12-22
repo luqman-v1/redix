@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import type { TreeNode } from "$lib/utils/tree-builder";
   import Self from "./TreeNode.svelte";
+  import { onVisible } from "$lib/utils/visible";
 
   interface Props {
     node: TreeNode;
@@ -10,9 +11,11 @@
     expandedPaths?: Set<string>;
     ontoggle?: (path: string) => void;
     now?: number;
+    ttls: ReadonlyMap<string, number>;
+    onvisible: (key: string) => void;
   }
 
-  let { node, depth, onselect, expandedPaths, ontoggle, now = 0 }: Props = $props();
+  let { node, depth, onselect, expandedPaths, ontoggle, now = 0, ttls, onvisible }: Props = $props();
   let internalExpanded = $state(false);
   let isOpen = $derived(ontoggle && expandedPaths ? expandedPaths.has(node.path) : internalExpanded);
 
@@ -21,7 +24,7 @@
     else internalExpanded = !internalExpanded;
   }
 
-  let baseTtl = $derived(node.ttl ?? -1);
+  let baseTtl = $derived(ttls.get(node.path) ?? -1);
   let countdown = $state(0);
   let currentTtl = $derived(baseTtl > 0 ? baseTtl - countdown : baseTtl);
 
@@ -54,6 +57,7 @@
     class="tree-item leaf"
     style:padding-left="{depth * 16 + 8}px"
     onclick={() => onselect(node.path)}
+    use:onVisible={() => onvisible(node.path)}
   >
     <span class="toggle-spacer" aria-hidden="true"></span>
     <span class="leaf-dot" aria-hidden="true"></span>
@@ -87,7 +91,7 @@
   </button>
   {#if isOpen}
     {#each node.children as child (child.path)}
-      <Self node={child} depth={depth + 1} {onselect} {expandedPaths} {ontoggle} {now} />
+      <Self node={child} depth={depth + 1} {onselect} {expandedPaths} {ontoggle} {now} {ttls} {onvisible} />
     {/each}
   {/if}
 {/if}

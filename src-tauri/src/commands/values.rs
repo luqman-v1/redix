@@ -12,14 +12,6 @@ pub struct StreamEntry {
     pub fields: Vec<(String, String)>,
 }
 
-#[derive(Serialize)]
-pub struct GeoMember {
-    pub member: String,
-    pub longitude: f64,
-    pub latitude: f64,
-    pub score: f64,
-}
-
 fn parse_string(val: RedisValue) -> Result<String, String> {
     match val {
         RedisValue::String(s) | RedisValue::Status(s) => Ok(s),
@@ -37,7 +29,7 @@ fn parse_optional_string(val: RedisValue) -> Option<String> {
     }
 }
 
-fn parse_i64(val: RedisValue) -> Result<i64, String> {
+pub(super) fn parse_i64(val: RedisValue) -> Result<i64, String> {
     match val {
         RedisValue::Integer(n) => Ok(n),
         RedisValue::Error(e) => Err(e),
@@ -55,7 +47,7 @@ fn parse_ok(val: RedisValue) -> Result<(), String> {
     }
 }
 
-fn parse_string_array(val: RedisValue) -> Result<Vec<String>, String> {
+pub(super) fn parse_string_array(val: RedisValue) -> Result<Vec<String>, String> {
     match val {
         RedisValue::Array(arr) => arr
             .into_iter()
@@ -74,7 +66,7 @@ fn parse_string_array(val: RedisValue) -> Result<Vec<String>, String> {
     }
 }
 
-async fn get_client(
+pub(super) async fn get_client(
     manager: &State<'_, ConnectionManager>,
     connection_id: &str,
 ) -> Result<Arc<dyn RedisClient>, String> {
@@ -86,15 +78,102 @@ async fn get_client(
 
 // --- String commands ---
 
+/// A plain GET on a multi-megabyte value ties up the server and the wire, so
+/// viewers read at most this many bytes of it.
+const MAX_STRING_BYTES: u64 = 1024 * 1024;
+
+#[derive(Serialize)]
+pub struct StringValue {
+    pub value: String,
+    pub size: u64,
+    pub truncated: bool,
+}
+
 #[tauri::command]
 pub async fn get_string_value(
     connection_id: String,
     key: String,
+    max_bytes: Option<u64>,
     manager: State<'_, ConnectionManager>,
-) -> Result<String, String> {
+) -> Result<StringValue, String> {
+    let limit = max_bytes.unwrap_or(MAX_STRING_BYTES).clamp(1, MAX_STRING_BYTES);
     let client = get_client(&manager, &connection_id).await?;
-    let val = client.execute("GET", vec![key]).await?;
-    parse_string(val)
+    read_string(&*client, key, limit).await
+}
+
+/// Longest UTF-8 character is 4 bytes, so a cut inside one never needs more
+/// than 3 bytes trimmed to land on a boundary.
+const MAX_UTF8_TRIM: u64 = 3;
+
+/// Reads at most `limit` bytes of a string key plus its real size.
+pub async fn read_string(
+    client: &dyn RedisClient,
+    key: String,
+    limit: u64,
+) -> Result<StringValue, String> {
+    // STRLEN is O(1) and GETRANGE copies only the slice, so one pipeline gives
+    // the real size and a bounded value in a single round trip.
+    let cmds = vec![
+        ("STRLEN".to_string(), vec![key.clone()]),
+        (
+            "GETRANGE".to_string(),
+            vec![key.clone(), "0".to_string(), (limit - 1).to_string()],
+        ),
+    ];
+    let mut values = client.execute_pipeline(cmds).await?.into_iter();
+    let size = parse_i64(values.next().unwrap_or(RedisValue::Nil))?;
+    let size = u64::try_from(size).unwrap_or(0);
+    let reply = values.next().unwrap_or(RedisValue::Nil);
+
+    // STRLEN and GETRANGE answer 0 and "" for a missing key, so only an empty
+    // result needs the extra EXISTS to tell it from an empty string.
+    if size == 0 && !key_exists(client, &key).await? {
+        return Err("key does not exist".into());
+    }
+
+    let truncated = size > limit;
+    let value = if truncated {
+        read_prefix(client, &key, limit, reply).await?
+    } else {
+        parse_string(reply)?
+    };
+    Ok(StringValue {
+        value,
+        size,
+        truncated,
+    })
+}
+
+async fn key_exists(client: &dyn RedisClient, key: &str) -> Result<bool, String> {
+    let reply = client.execute("EXISTS", vec![key.to_string()]).await?;
+    Ok(parse_i64(reply)? > 0)
+}
+
+/// The client decodes replies as strict UTF-8, so a byte cut inside a
+/// multibyte character comes back as an error. Retry a few bytes shorter until
+/// the cut lands on a character boundary.
+async fn read_prefix(
+    client: &dyn RedisClient,
+    key: &str,
+    limit: u64,
+    first_reply: RedisValue,
+) -> Result<String, String> {
+    let mut reply = first_reply;
+    for trim in 1..=MAX_UTF8_TRIM {
+        if !matches!(reply, RedisValue::Error(_)) {
+            break;
+        }
+        let Some(end) = limit.checked_sub(1 + trim) else {
+            break;
+        };
+        reply = client
+            .execute(
+                "GETRANGE",
+                vec![key.to_string(), "0".to_string(), end.to_string()],
+            )
+            .await?;
+    }
+    parse_string(reply)
 }
 
 #[tauri::command]
@@ -110,38 +189,6 @@ pub async fn set_string_value(
 }
 
 // --- Hash commands ---
-
-#[tauri::command]
-pub async fn get_hash_all(
-    connection_id: String,
-    key: String,
-    manager: State<'_, ConnectionManager>,
-) -> Result<Vec<(String, String)>, String> {
-    let client = get_client(&manager, &connection_id).await?;
-    let val = client.execute("HGETALL", vec![key]).await?;
-    match val {
-        RedisValue::Array(arr) => {
-            let mut result = Vec::with_capacity(arr.len() / 2);
-            let mut iter = arr.into_iter();
-            while let Some(field) = iter.next() {
-                let value = iter.next().unwrap_or(RedisValue::Nil);
-                let f = match field {
-                    RedisValue::String(s) | RedisValue::Status(s) => s,
-                    other => other.to_display_string(),
-                };
-                let v = match value {
-                    RedisValue::String(s) | RedisValue::Status(s) => s,
-                    other => other.to_display_string(),
-                };
-                result.push((f, v));
-            }
-            Ok(result)
-        }
-        RedisValue::Nil => Ok(vec![]),
-        RedisValue::Error(e) => Err(e),
-        _ => Err("unexpected response type".into()),
-    }
-}
 
 #[tauri::command]
 pub async fn set_hash_field(
@@ -169,21 +216,6 @@ pub async fn del_hash_field(
 }
 
 // --- List commands ---
-
-#[tauri::command]
-pub async fn get_list_range(
-    connection_id: String,
-    key: String,
-    start: i64,
-    stop: i64,
-    manager: State<'_, ConnectionManager>,
-) -> Result<Vec<String>, String> {
-    let client = get_client(&manager, &connection_id).await?;
-    let val = client
-        .execute("LRANGE", vec![key, start.to_string(), stop.to_string()])
-        .await?;
-    parse_string_array(val)
-}
 
 #[tauri::command]
 pub async fn set_list_value(
@@ -238,17 +270,6 @@ pub async fn list_pop(
 // --- Set commands ---
 
 #[tauri::command]
-pub async fn get_set_members(
-    connection_id: String,
-    key: String,
-    manager: State<'_, ConnectionManager>,
-) -> Result<Vec<String>, String> {
-    let client = get_client(&manager, &connection_id).await?;
-    let val = client.execute("SMEMBERS", vec![key]).await?;
-    parse_string_array(val)
-}
-
-#[tauri::command]
 pub async fn add_set_member(
     connection_id: String,
     key: String,
@@ -273,52 +294,6 @@ pub async fn del_set_member(
 }
 
 // --- Sorted set commands ---
-
-#[tauri::command]
-pub async fn get_sorted_set_range(
-    connection_id: String,
-    key: String,
-    start: i64,
-    stop: i64,
-    manager: State<'_, ConnectionManager>,
-) -> Result<Vec<(String, f64)>, String> {
-    let client = get_client(&manager, &connection_id).await?;
-    let val = client
-        .execute(
-            "ZRANGE",
-            vec![
-                key,
-                start.to_string(),
-                stop.to_string(),
-                "WITHSCORES".into(),
-            ],
-        )
-        .await?;
-    match val {
-        RedisValue::Array(arr) => {
-            let mut result = Vec::with_capacity(arr.len() / 2);
-            let mut iter = arr.into_iter();
-            while let Some(member) = iter.next() {
-                let score = iter.next().unwrap_or(RedisValue::Nil);
-                let m = match member {
-                    RedisValue::String(s) | RedisValue::Status(s) => s,
-                    other => other.to_display_string(),
-                };
-                let s = match score {
-                    RedisValue::String(s) => s.parse::<f64>().unwrap_or(0.0),
-                    RedisValue::Float(f) => f,
-                    RedisValue::Integer(n) => n as f64,
-                    _ => 0.0,
-                };
-                result.push((m, s));
-            }
-            Ok(result)
-        }
-        RedisValue::Nil => Ok(vec![]),
-        RedisValue::Error(e) => Err(e),
-        _ => Err("unexpected response type".into()),
-    }
-}
 
 #[tauri::command]
 pub async fn add_sorted_set(
@@ -429,93 +404,3 @@ pub async fn get_hyperloglog_count(
     parse_i64(val)
 }
 
-// --- Geo commands ---
-
-#[tauri::command]
-pub async fn get_geo_members(
-    connection_id: String,
-    key: String,
-    manager: State<'_, ConnectionManager>,
-) -> Result<Vec<GeoMember>, String> {
-    let client = get_client(&manager, &connection_id).await?;
-    let members_val = client
-        .execute(
-            "ZRANGE",
-            vec![key.clone(), "0".into(), "-1".into(), "WITHSCORES".into()],
-        )
-        .await?;
-    let members_with_scores = match members_val {
-        RedisValue::Array(arr) => {
-            let mut result = Vec::with_capacity(arr.len() / 2);
-            let mut iter = arr.into_iter();
-            while let Some(member) = iter.next() {
-                let score = iter.next().unwrap_or(RedisValue::Nil);
-                let m = match member {
-                    RedisValue::String(s) | RedisValue::Status(s) => s,
-                    other => other.to_display_string(),
-                };
-                let s = match score {
-                    RedisValue::String(s) => s.parse::<f64>().unwrap_or(0.0),
-                    RedisValue::Float(f) => f,
-                    RedisValue::Integer(n) => n as f64,
-                    _ => 0.0,
-                };
-                result.push((m, s));
-            }
-            result
-        }
-        RedisValue::Nil => vec![],
-        RedisValue::Error(e) => return Err(e),
-        _ => return Err("unexpected response type".into()),
-    };
-
-    if members_with_scores.is_empty() {
-        return Ok(vec![]);
-    }
-
-    let mut geopos_args = vec![key.clone()];
-    for (m, _) in &members_with_scores {
-        geopos_args.push(m.clone());
-    }
-    let val = client.execute("GEOPOS", geopos_args).await?;
-    let mut result = Vec::new();
-    match val {
-        RedisValue::Array(positions) => {
-            for (i, pos) in positions.into_iter().enumerate() {
-                let (member, score) = members_with_scores[i].clone();
-                match pos {
-                    RedisValue::Array(coords) if coords.len() >= 2 => {
-                        let lon = match &coords[0] {
-                            RedisValue::String(s) => s.parse::<f64>().unwrap_or(0.0),
-                            RedisValue::Float(f) => *f,
-                            _ => 0.0,
-                        };
-                        let lat = match &coords[1] {
-                            RedisValue::String(s) => s.parse::<f64>().unwrap_or(0.0),
-                            RedisValue::Float(f) => *f,
-                            _ => 0.0,
-                        };
-                        result.push(GeoMember {
-                            member,
-                            longitude: lon,
-                            latitude: lat,
-                            score,
-                        });
-                    }
-                    RedisValue::Nil => {
-                        result.push(GeoMember {
-                            member,
-                            longitude: 0.0,
-                            latitude: 0.0,
-                            score,
-                        });
-                    }
-                    _ => {}
-                }
-            }
-        }
-        RedisValue::Error(e) => return Err(e),
-        _ => {}
-    }
-    Ok(result)
-}

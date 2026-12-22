@@ -10,12 +10,6 @@ use crate::redis::client::RedisClient;
 pub type ConnectionManager = Arc<Mutex<HashMap<String, Arc<dyn RedisClient>>>>;
 
 #[derive(Serialize)]
-pub struct KeyInfo {
-    pub key: String,
-    pub ttl: i64,
-}
-
-#[derive(Serialize)]
 pub struct KeyMeta {
     #[serde(rename = "type")]
     pub key_type: String,
@@ -25,7 +19,7 @@ pub struct KeyMeta {
 #[derive(Serialize)]
 pub struct ScanResult {
     pub cursor: u64,
-    pub keys: Vec<KeyInfo>,
+    pub keys: Vec<String>,
 }
 
 pub(crate) async fn ttls_for_keys(
@@ -74,17 +68,29 @@ pub async fn scan_keys(
         )
     };
     let (next_cursor, keys) = client.scan_keys(cursor, count, pattern.as_deref()).await?;
-    let ttls = ttls_for_keys(&client, &keys).await;
-    let key_infos = keys
-        .into_iter()
-        .zip(ttls)
-        .map(|(key, ttl)| KeyInfo { key, ttl })
-        .collect();
 
     Ok(ScanResult {
         cursor: next_cursor,
-        keys: key_infos,
+        keys,
     })
+}
+
+/// TTLs are fetched per batch for the keys the tree actually shows, so a scan
+/// page of 1000 keys does not turn into 1000 TTL commands on the server.
+#[tauri::command]
+pub async fn get_keys_ttl(
+    connection_id: String,
+    keys: Vec<String>,
+    manager: State<'_, ConnectionManager>,
+) -> Result<Vec<i64>, String> {
+    let client = {
+        let map = manager.lock().await;
+        Arc::clone(
+            map.get(&connection_id)
+                .ok_or_else(|| format!("connection '{}' not found", connection_id))?,
+        )
+    };
+    Ok(ttls_for_keys(&client, &keys).await)
 }
 
 #[tauri::command]

@@ -791,6 +791,13 @@ svg {
   font-size: var(--md-type-body-sm);
 }
 
+.vw-more {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
 .vw-stat {
   display: flex;
   flex-direction: column;
